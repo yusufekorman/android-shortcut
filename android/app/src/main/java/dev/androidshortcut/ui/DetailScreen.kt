@@ -221,9 +221,14 @@ fun DetailScreen(id: String, onBack: () -> Unit, onEdit: (String) -> Unit) {
                                         )
                                     },
                                     headlineContent = { Text(cap.title) },
-                                    supportingContent = { Text(cap.reason) },
+                                    supportingContent = {
+                                        Text(
+                                            if (cap.available) cap.reason
+                                            else "Bu sürümde yok: bildirim tetikleyicileri yalnızca \"full\" sürümde çalışır (adb ile kurulur).",
+                                        )
+                                    },
                                     trailingContent = {
-                                        if (!granted) {
+                                        if (!granted && cap.available) {
                                             FilledTonalButton(onClick = {
                                                 val runtime = cap.runtimePermissions
                                                 if (runtime.isNotEmpty()) permissionLauncher.launch(runtime)

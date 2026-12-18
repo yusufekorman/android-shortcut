@@ -38,7 +38,28 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        // Installable from a file manager: no notification listener (Play Protect blocks
+        // sideloaded apps that declare one). `on.notification` triggers are unavailable.
+        create("standard") {
+            dimension = "distribution"
+            isDefault = true
+            buildConfigField("boolean", "NOTIFICATION_TRIGGERS", "false")
+        }
+        // Everything, including `on.notification`. Install with adb or from a store.
+        create("full") {
+            dimension = "distribution"
+            applicationIdSuffix = ".full"
+            versionNameSuffix = "-full"
+            buildConfigField("boolean", "NOTIFICATION_TRIGGERS", "true")
+        }
+    }
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 

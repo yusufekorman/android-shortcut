@@ -65,9 +65,16 @@ Derleme (Android SDK ve JDK 17+ gerekir):
 
 ```bash
 cd android
-./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest    # yorumlayıcı, paylaşım bağlantısı ve zamanlama testleri
+./gradlew assembleStandardRelease   # app/build/outputs/apk/standard/release/app-standard-release.apk
+./gradlew testStandardDebugUnitTest # yorumlayıcı, paylaşım bağlantısı ve zamanlama testleri
 ```
+
+İki sürüm var:
+
+| Sürüm | Paket | Fark |
+|---|---|---|
+| `standard` | `dev.androidshortcut` | Dosya yöneticisinden kurulabilir. `on.notification` tetikleyicisi **yok**. |
+| `full` | `dev.androidshortcut.full` | Her şey dahil. Bildirim dinleyicisi içerdiği için Google Play Protect, dosyadan kurulumu "dolandırıcılık riski" diyerek engeller; `adb install` ile kurulur. |
 
 minSdk 26 (Android 8.0), targetSdk 35.
 

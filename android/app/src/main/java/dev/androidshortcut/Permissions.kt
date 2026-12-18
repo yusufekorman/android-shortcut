@@ -36,7 +36,11 @@ enum class Capability(val key: String, val title: String, val reason: String) {
             else -> emptyArray()
         }
 
-    fun isGranted(context: Context): Boolean = when (this) {
+    /** False if this build cannot provide the capability at all. */
+    val available: Boolean
+        get() = this != NOTIFICATION_LISTENER || BuildConfig.NOTIFICATION_TRIGGERS
+
+    fun isGranted(context: Context): Boolean = available && when (this) {
         NOTIFICATIONS -> NotificationManagerCompat.from(context).areNotificationsEnabled()
         BLUETOOTH, LOCATION -> runtimePermissions.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
         NOTIFICATION_LISTENER -> NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
