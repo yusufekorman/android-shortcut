@@ -318,6 +318,11 @@ class Compiler {
       if (tr.type === "wifi" && tr.ssid) this.permissions.add("location");
       if (tr.type === "notification") this.permissions.add("notificationListener");
       if (tr.type === "time") this.permissions.add("exactAlarm");
+      if (tr.type === "webhook") this.permissions.add("batteryOptimization");
+      if (tr.type === "location") {
+        this.permissions.add("location");
+        this.permissions.add("backgroundLocation");
+      }
     }
 
     if (!runNode) throw new CompileFailure("Kısayolun bir 'run' fonksiyonu olmalı", obj);
@@ -431,27 +436,79 @@ class Compiler {
         const { app, contains } = opt(0);
         return { type: "notification", ...(typeof app === "string" && { app }), ...(typeof contains === "string" && { contains }) };
       }
+      case "location": {
+        const area = opt(0);
+        const { lat, lng, name: areaName } = area;
+        const radius = area.radius ?? 150;
+        if (typeof lat !== "number" || lat < -90 || lat > 90 || typeof lng !== "number" || lng < -180 || lng > 180) {
+          throw new CompileFailure("on.location({ lat, lng, radius? }, 'enter' | 'exit') bekler, ör. on.location({ lat: 41.0082, lng: 28.9784 })", n);
+        }
+        if (typeof radius !== "number" || radius < 100 || radius > 10000) throw new CompileFailure("radius 100-10000 metre arasında olmalı", n);
+        const event = args[1] === undefined ? "enter" : (oneOf(args[1], ["enter", "exit"], "on.location olayı") as "enter" | "exit");
+        return { type: "location", lat, lng, radius: Math.round(radius), event, ...(typeof areaName === "string" && { name: areaName }) };
+      }
+      case "share": {
+        const { types } = opt(0);
+        if (types === undefined) return { type: "share" };
+        const valid = ["text", "url", "image", "file"];
+        if (!Array.isArray(types) || types.length === 0 || types.some((x) => !valid.includes(x))) {
+          throw new CompileFailure(`types şu değerlerden oluşan bir dizi olmalı: ${valid.join(", ")}`, n);
+        }
+        return { type: "share", types };
+      }
+      case "webhook": {
+        const hook = args[0];
+        if (typeof hook !== "string" || !/^[a-z0-9][a-z0-9_-]{0,39}$/.test(hook)) {
+          throw new CompileFailure("on.webhook('isim') bekler: küçük harf, rakam, - ve _ (en fazla 40 karakter), ör. on.webhook('kapi-zili')", n);
+        }
+        return { type: "webhook", hook };
+      }
     }
     throw new CompileFailure("Bilinmeyen tetikleyici", n);
   }
 
   private functionDef(fn: t.FunctionDeclaration): FunctionDef {
+    return this.closure(fn);
+  }
+
+  /**
+   * Compiles a function (declaration, expression or arrow) to params + body. Default values
+   * become `p ??= default`, destructured parameters a temporary plus `let`s.
+   */
+  private closure(fn: t.FunctionDeclaration | t.FunctionExpression | t.ArrowFunctionExpression): FunctionDef {
     if (fn.generator) throw new CompileFailure("Generator fonksiyonlar desteklenmiyor", fn);
     const params: string[] = [];
+    const prologue: Stmt[] = [];
     this.scopes.push(new Map());
-    for (const p of fn.params) {
-      const id = p.type === "AssignmentPattern" ? p.left : p;
-      if (id.type !== "Identifier") throw new CompileFailure("Fonksiyon parametreleri basit isimler olmalı", p);
-      if (p.type === "AssignmentPattern") throw new CompileFailure("Varsayılan parametre değerleri desteklenmiyor", p);
-      params.push(id.name);
-      this.declare(id.name, "param", id);
-    }
     const savedLoop = this.loopDepth;
     this.loopDepth = 0;
-    const body = this.statements(fn.body.body);
-    this.loopDepth = savedLoop;
-    this.scopes.pop();
-    return { params, body };
+    try {
+      for (const p of fn.params) {
+        if (p.type === "RestElement") throw new CompileFailure("...rest parametreleri desteklenmiyor", p);
+        const target = p.type === "AssignmentPattern" ? p.left : p;
+        let name: string;
+        if (target.type === "Identifier") {
+          name = target.name;
+          this.declare(name, "param", target);
+        } else {
+          name = this.tmp();
+          this.declare(name, "param", target);
+        }
+        params.push(name);
+        if (p.type === "AssignmentPattern") {
+          prologue.push({ k: "set", target: { k: "var", name }, op: "??=", value: this.expr(p.right), line: line(p) });
+        }
+        if (target.type !== "Identifier") prologue.push(...this.destructure(target, { k: "var", name }, "let"));
+      }
+      const body: Stmt[] =
+        fn.body.type === "BlockStatement"
+          ? this.statements(fn.body.body)
+          : [{ k: "return", value: this.expr(fn.body), line: line(fn.body) }];
+      return { params, body: [...prologue, ...body] };
+    } finally {
+      this.loopDepth = savedLoop;
+      this.scopes.pop();
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -491,7 +548,19 @@ class Compiler {
 
   private statements(nodes: t.Statement[]): Stmt[] {
     const out: Stmt[] = [];
-    for (const n of nodes) out.push(...this.attempt(() => this.statement(n), []));
+    // Nested function declarations are hoisted: declared first, so they can call each other.
+    const hoisted = nodes.filter((n): n is t.FunctionDeclaration => n.type === "FunctionDeclaration" && !!n.id);
+    for (const fn of hoisted) this.attempt(() => this.declare(fn.id!.name, "const", fn.id!), undefined);
+    for (const fn of hoisted) {
+      out.push(...this.attempt((): Stmt[] => {
+        const { params, body } = this.closure(fn);
+        return [{ k: "let", name: fn.id!.name, value: { k: "fn", params, body, name: fn.id!.name }, line: line(fn) }];
+      }, []));
+    }
+    for (const n of nodes) {
+      if (n.type === "FunctionDeclaration" && n.id) continue;
+      out.push(...this.attempt(() => this.statement(n), []));
+    }
     return out;
   }
 
@@ -580,7 +649,7 @@ class Compiler {
       case "SwitchStatement":
         return this.switchStatement(node);
       case "FunctionDeclaration":
-        throw new CompileFailure("Fonksiyonlar yalnızca dosyanın üst düzeyinde tanımlanabilir", node);
+        throw new CompileFailure("Fonksiyon tanımı burada kullanılamaz; bir blok { } içine alın", node);
       case "LabeledStatement":
         throw new CompileFailure("Etiketler desteklenmiyor", node);
       default:
@@ -775,7 +844,7 @@ class Compiler {
         if (n.name === "undefined") return { k: "lit", v: null };
         if (n.name === "NaN" || n.name === "Infinity") return { k: "call", fn: "Number", args: [{ k: "lit", v: n.name }] };
         if (this.lookup(n.name)) return { k: "var", name: n.name };
-        if (this.functions.has(n.name)) throw new CompileFailure(`'${n.name}' bir fonksiyon; değer olarak kullanılamaz, çağırın: ${n.name}(...)`, n);
+        if (this.functions.has(n.name)) return { k: "var", name: n.name };
         const api = this.apiPath(n);
         if (api) throw new CompileFailure(`'${n.name}' bir değer değil; çağırın: ${n.name}(...)`, n);
         throw new CompileFailure(`'${n.name}' tanımlı değil`, n);
@@ -852,8 +921,12 @@ class Compiler {
       case "NewExpression":
         throw new CompileFailure("new desteklenmiyor (tarih için date.now() / date.format() kullanın)", n);
       case "ArrowFunctionExpression":
-      case "FunctionExpression":
-        throw new CompileFailure("İç içe fonksiyonlar desteklenmiyor; döngü (for...of) veya üst düzey function kullanın", n);
+      case "FunctionExpression": {
+        const { params, body } = this.closure(n);
+        const e: Expr = { k: "fn", params, body };
+        if (n.type === "FunctionExpression" && n.id) e.name = n.id.name;
+        return e;
+      }
       case "AssignmentExpression":
       case "UpdateExpression":
         throw new CompileFailure("Atama yalnızca ayrı bir satırda yapılabilir", n);
@@ -883,6 +956,18 @@ class Compiler {
       return { k: "invoke", name: callee.name, args: argList() };
     }
 
+    // a function value: local variable/parameter, IIFE, f()(), obj[key]()
+    if (callee.type === "Identifier" && this.lookup(callee.name)) {
+      return { k: "apply", fn: { k: "var", name: callee.name }, args: argList() };
+    }
+    if (
+      callee.type === "ArrowFunctionExpression" || callee.type === "FunctionExpression" ||
+      callee.type === "CallExpression" || callee.type === "OptionalCallExpression" ||
+      ((callee.type === "MemberExpression" || callee.type === "OptionalMemberExpression") && callee.computed)
+    ) {
+      return { k: "apply", fn: this.expr(callee), args: argList() };
+    }
+
     // built-in API
     let api = this.apiPath(callee);
     if (api) {
@@ -904,10 +989,7 @@ class Compiler {
       if (callee.computed || callee.property.type !== "Identifier") throw new CompileFailure("Hesaplanan metot çağrıları desteklenmiyor", callee);
       const name = callee.property.name;
       if (!METHODS.has(name)) {
-        const hint = ["map", "filter", "forEach", "reduce", "find", "some", "every"].includes(name)
-          ? " — fonksiyon alan metotlar yerine for (const x of liste) kullanın"
-          : "";
-        throw new CompileFailure(`'.${name}()' metodu desteklenmiyor${hint}`, callee.property);
+        throw new CompileFailure(`'.${name}()' metodu desteklenmiyor${suggest(name, [...METHODS])}`, callee.property);
       }
       const e: Expr = { k: "method", obj: this.expr(callee.object), name, args: argList() };
       if (callee.optional || n.optional) e.optional = true;
@@ -1056,8 +1138,7 @@ function tryStatic(node: t.Expression | t.Node, consts: Map<string, unknown>): u
   }
 }
 
-function suggest(name: string): string {
-  const names = Object.keys(FUNCTIONS);
+function suggest(name: string, names: string[] = Object.keys(FUNCTIONS)): string {
   let best: string | null = null;
   let bestScore = Infinity;
   for (const cand of names) {

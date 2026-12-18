@@ -45,7 +45,15 @@ export type TriggerSpec =
   | { type: "headphones"; event: "plugged" | "unplugged" }
   | { type: "screen"; event: "on" | "off" | "unlocked" }
   | { type: "boot" }
-  | { type: "notification"; app?: string; contains?: string };
+  | { type: "notification"; app?: string; contains?: string }
+  /** Incoming HTTP request on the phone's local server or via a relay (ntfy-compatible). */
+  | { type: "webhook"; hook: string }
+  /** Entering/leaving a circular area (geofence). */
+  | { type: "location"; lat: number; lng: number; radius: number; event: "enter" | "exit"; name?: string }
+  /** Something shared to the app from another app's share sheet. */
+  | { type: "share"; types?: ShareType[] };
+
+export type ShareType = "text" | "url" | "image" | "file";
 
 // ---------------------------------------------------------------------------
 // Statements
@@ -94,4 +102,8 @@ export type Expr =
   /** Method call on a value, e.g. `text.toUpperCase()`, `list.push(x)`. */
   | { k: "method"; obj: Expr; name: string; args: Expr[]; optional?: boolean }
   /** Call of a helper function declared in the file. */
-  | { k: "invoke"; name: string; args: Expr[] };
+  | { k: "invoke"; name: string; args: Expr[] }
+  /** Function value (arrow function, function expression, nested function). Captures its scope. */
+  | { k: "fn"; params: string[]; body: Stmt[]; name?: string }
+  /** Calls a function value. */
+  | { k: "apply"; fn: Expr; args: Expr[] };

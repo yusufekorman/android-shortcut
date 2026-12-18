@@ -12,6 +12,10 @@ export type Permission =
   | "dndAccess"
   | "writeSettings"
   | "exactAlarm"
+  /** Exemption from battery optimisation — keeps webhook connections alive. */
+  | "batteryOptimization"
+  /** Location "all the time" — needed by location (geofence) triggers. */
+  | "backgroundLocation"
   /** "Display over other apps" — lets triggered shortcuts open apps/pages from the background. */
   | "overlay";
 
@@ -31,6 +35,13 @@ export const FUNCTIONS: Record<string, FnSpec> = {
   speak: { args: [1, 2], doc: "Metni sesli okur: speak(metin, { lang?, rate? })" },
   log: { args: [0, 20], doc: "Çalışma günlüğüne yazar" },
   wait: { args: [1, 1], doc: "Bekler: wait(ms)" },
+
+  // ---- interaction (shows a dialog; from the background via a notification) --
+  chooseFromMenu: { args: [2, 2], permissions: ["overlay"], doc: "Listeden seçtirir: await chooseFromMenu(başlık, ['A', 'B']) → seçilen veya null" },
+  askForInput: { args: [1, 2], permissions: ["overlay"], doc: "Metin/sayı sorar: await askForInput(soru, { default?, type?: 'text' | 'number' | 'multiline' }) → değer veya null" },
+  confirm: { args: [1, 2], permissions: ["overlay"], doc: "Evet/Hayır sorar: await confirm(mesaj, başlık?) → true/false" },
+  alert: { args: [1, 2], permissions: ["overlay"], doc: "Mesaj kutusu gösterir ve kapatılmasını bekler: await alert(mesaj, başlık?)" },
+  runShortcut: { args: [1, 2], doc: "Başka bir kısayolu çalıştırır ve dönüş değerini verir: await runShortcut('Ad', girdi?)" },
 
   // ---- apps / system -------------------------------------------------------
   openUrl: { args: [1, 1], permissions: ["overlay"], doc: "Bağlantıyı açar" },
@@ -60,6 +71,7 @@ export const FUNCTIONS: Record<string, FnSpec> = {
   "device.isHeadphonesConnected": { args: [0, 0], doc: "Kulaklık bağlı mı" },
   "device.model": { args: [0, 0], doc: "Cihaz modeli" },
   "device.androidVersion": { args: [0, 0], doc: "Android sürümü (SDK int)" },
+  "location.current": { args: [0, 0], permissions: ["location"], doc: "Konum: await location.current() → { lat, lng, accuracy } veya null" },
 
   // ---- audio / display -----------------------------------------------------
   "volume.get": { args: [1, 1], doc: "Ses seviyesi yüzdesi: volume.get('media' | 'ring' | 'alarm' | 'notification')" },
@@ -112,6 +124,8 @@ export const METHODS = new Set<string>([
   "charAt", "at", "concat",
   // array
   "push", "pop", "shift", "unshift", "join", "reverse", "sort",
+  // array, with a callback
+  "map", "filter", "forEach", "find", "findIndex", "some", "every", "reduce", "flatMap",
   // number
   "toFixed",
   // any
@@ -133,5 +147,5 @@ export const NAMESPACES = new Set(
 
 export const TRIGGER_NAMES = [
   "manual", "time", "interval", "battery", "charging", "wifi",
-  "bluetooth", "headphones", "screen", "boot", "notification",
+  "bluetooth", "headphones", "screen", "boot", "notification", "webhook", "location", "share",
 ] as const;

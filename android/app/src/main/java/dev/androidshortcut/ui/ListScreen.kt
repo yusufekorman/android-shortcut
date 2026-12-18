@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -79,6 +80,7 @@ fun ListScreen(
     onEdit: (String) -> Unit,
     onNew: (templateId: String) -> Unit,
     onRuns: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val context = LocalContext.current
     val repo = App.instance.repository
@@ -90,7 +92,7 @@ fun ListScreen(
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     fun run(sc: StoredShortcut) {
-        val job = ShortcutRunner.launch(context, sc.id, mapOf("type" to "manual"))
+        val job = ShortcutRunner.launch(context, sc.id, mapOf("type" to "manual", "via" to "app"))
         scope.launch {
             job.join()
             val last = repo.runs.value.firstOrNull { it.shortcutId == sc.id }
@@ -107,6 +109,7 @@ fun ListScreen(
                 title = { Text("Kısayollar") },
                 actions = {
                     IconButton(onClick = onRuns) { Icon(Icons.Rounded.History, contentDescription = "Çalışma günlüğü") }
+                    IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, contentDescription = "Ayarlar") }
                 },
                 scrollBehavior = scroll,
             )

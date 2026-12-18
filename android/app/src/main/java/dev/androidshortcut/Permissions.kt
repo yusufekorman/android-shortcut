@@ -19,12 +19,14 @@ import dev.androidshortcut.triggers.NotificationTriggerService
 enum class Capability(val key: String, val title: String, val reason: String) {
     NOTIFICATIONS("notifications", "Bildirimler", "Bildirim göstermek ve arka planda çalışmak için"),
     BLUETOOTH("bluetooth", "Yakındaki cihazlar", "Bluetooth cihaz adlarını okumak için"),
-    LOCATION("location", "Konum", "Bağlı Wi-Fi ağının adını (SSID) okumak için"),
+    LOCATION("location", "Konum", "Konumu ve bağlı Wi-Fi ağının adını okumak için"),
+    BACKGROUND_LOCATION("backgroundLocation", "Konuma her zaman erişim", "Uygulama kapalıyken bölgeye girip çıkmayı algılamak için (\"Her zaman izin ver\" seçin)"),
     NOTIFICATION_LISTENER("notificationListener", "Bildirim erişimi", "Gelen bildirimlere tepki vermek için"),
     DND("dndAccess", "Rahatsız Etmeyin erişimi", "Zil modu ve Rahatsız Etmeyin'i değiştirmek için"),
     WRITE_SETTINGS("writeSettings", "Sistem ayarlarını değiştirme", "Ekran parlaklığını ayarlamak için"),
     EXACT_ALARM("exactAlarm", "Alarm ve hatırlatıcılar", "Belirli saatte tam zamanında çalışmak için"),
     OVERLAY("overlay", "Diğer uygulamaların üzerinde göster", "Arka plandan uygulama ve bağlantı açmak için"),
+    BATTERY_OPTIMIZATION("batteryOptimization", "Pil optimizasyonundan muaf", "Webhook dinleyicisinin arka planda kapanmaması için (Ayarlar'da \"Kısayollar\" → Kısıtlanmamış)"),
     ;
 
     /** Runtime permissions requested with the system dialog; empty = opened in Settings. */
@@ -33,6 +35,8 @@ enum class Capability(val key: String, val title: String, val reason: String) {
             NOTIFICATIONS -> if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray()
             BLUETOOTH -> if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_CONNECT) else emptyArray()
             LOCATION -> arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            // Must be requested after (and separately from) the foreground location permission.
+            BACKGROUND_LOCATION -> if (Build.VERSION.SDK_INT >= 29) arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION) else LOCATION.runtimePermissions
             else -> emptyArray()
         }
 
@@ -42,12 +46,13 @@ enum class Capability(val key: String, val title: String, val reason: String) {
 
     fun isGranted(context: Context): Boolean = available && when (this) {
         NOTIFICATIONS -> NotificationManagerCompat.from(context).areNotificationsEnabled()
-        BLUETOOTH, LOCATION -> runtimePermissions.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+        BLUETOOTH, LOCATION, BACKGROUND_LOCATION -> runtimePermissions.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
         NOTIFICATION_LISTENER -> NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
         DND -> context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
         WRITE_SETTINGS -> Settings.System.canWrite(context)
         EXACT_ALARM -> Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
         OVERLAY -> Settings.canDrawOverlays(context)
+        BATTERY_OPTIMIZATION -> context.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
     }
 
     /** Settings screen for capabilities that are not runtime permissions (or were denied permanently). */
@@ -65,6 +70,8 @@ enum class Capability(val key: String, val title: String, val reason: String) {
             WRITE_SETTINGS -> Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, pkg)
             EXACT_ALARM -> if (Build.VERSION.SDK_INT >= 31) Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg) else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
             OVERLAY -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg)
+            // The list screen needs no special permission (ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS would).
+            BATTERY_OPTIMIZATION -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
         }
     }
@@ -80,5 +87,6 @@ enum class Capability(val key: String, val title: String, val reason: String) {
             .filter { it != OVERLAY || sc.isAutomation }
             .let { if (sc.isAutomation && NOTIFICATIONS !in it) it + NOTIFICATIONS else it }
             .distinct()
+            .sortedBy { it.ordinal }
     }
 }

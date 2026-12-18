@@ -17,9 +17,9 @@
  * });
  */
 
-import type { TriggerSpec, Weekday } from "./ir.js";
+import type { ShareType, TriggerSpec, Weekday } from "./ir.js";
 
-export type { ShortcutFile, TriggerSpec, Weekday, Stmt, Expr } from "./ir.js";
+export type { ShortcutFile, TriggerSpec, Weekday, ShareType, Stmt, Expr } from "./ir.js";
 
 // ---------------------------------------------------------------------------
 // Shortcut definition
@@ -42,6 +42,39 @@ export interface ShortcutEvent {
   text?: string;
   /** time: scheduled time "HH:mm" */
   at?: string;
+  /** webhook: name, request body, parsed JSON body (or null), and where it came from */
+  hook?: string;
+  body?: string;
+  json?: any;
+  method?: string;
+  query?: Record<string, string>;
+  headers?: Record<string, string>;
+  source?: "local" | "relay";
+  /** manual: where it was started from */
+  via?: "app" | "tile" | "widget" | "link" | "homescreen";
+  /** runShortcut(): the value passed as input, and the caller's name */
+  input?: any;
+  caller?: string;
+  /** share: shared text / first URL in it / subject, MIME type and copied files */
+  url?: string | null;
+  subject?: string | null;
+  mimeType?: string;
+  files?: { name: string; path: string; size: number; mimeType: string }[];
+  /** location: "enter" | "exit", the area's name and center */
+  event?: string;
+  name?: string;
+  lat?: number;
+  lng?: number;
+}
+
+/**
+ * Return this from `run()` to control the HTTP response of a local webhook call.
+ * Returning a string or any other value also works: strings are sent as text, other values as JSON.
+ */
+export interface WebhookResponse {
+  status?: number;
+  body?: unknown;
+  headers?: Record<string, string>;
 }
 
 export type IconName =
@@ -59,7 +92,7 @@ export interface ShortcutConfig {
   /** When the shortcut runs automatically. Defaults to `[on.manual()]`. */
   triggers?: TriggerSpec[];
   /** The automation. Supports variables, if/else, loops, try/catch and the APIs below. */
-  run(event: ShortcutEvent): void | Promise<void>;
+  run(event: ShortcutEvent): unknown;
 }
 
 export interface ShortcutDefinition extends ShortcutConfig {
@@ -98,6 +131,23 @@ export const on = {
   boot: (): TriggerSpec => ({ type: "boot" }),
   /** When a notification is posted (needs notification access). */
   notification: (options: { app?: string; contains?: string } = {}): TriggerSpec => ({ type: "notification", ...options }),
+  /**
+   * When a webhook named `hook` is called. The phone listens on its local HTTP server
+   * (same Wi-Fi) and/or a relay (ntfy.sh, self-hosted ntfy or `android-shortcut relay`)
+   * — configured in the app, not in code.
+   *
+   *   local: POST http://<phone-ip>:8787/hook/<hook>?token=<token>
+   *   relay: POST https://ntfy.sh/<secret>-<hook>
+   */
+  webhook: (hook: string): TriggerSpec => ({ type: "webhook", hook }),
+  /**
+   * When entering or leaving a circular area. Needs location "Allow all the time".
+   * `radius` is in metres (100-10000, default 150).
+   */
+  location: (area: { lat: number; lng: number; radius?: number; name?: string }, event: "enter" | "exit" = "enter"): TriggerSpec =>
+    ({ type: "location", lat: area.lat, lng: area.lng, radius: area.radius ?? 150, event, ...(area.name && { name: area.name }) }),
+  /** When something is shared to "Kısayollar" from another app. Optionally only some content types. */
+  share: (options: { types?: ShareType[] } = {}): TriggerSpec => ({ type: "share", ...options }),
 };
 
 // ---------------------------------------------------------------------------
@@ -139,6 +189,19 @@ export function speak(text: string, options?: { lang?: string; rate?: number }):
 export function log(...values: unknown[]): void { native("log"); }
 /** Waits for the given milliseconds. */
 export function wait(ms: number): Promise<void> { native("wait"); }
+/** Lets the user pick one of the options. Resolves to the picked option, or null if cancelled. */
+export function chooseFromMenu<T extends string>(title: string, options: T[]): Promise<T | null> { native("chooseFromMenu"); }
+/** Asks for text (or a number with `type: "number"`). Resolves to null if cancelled. */
+export function askForInput(prompt: string, options?: { default?: string | number; type?: "text" | "multiline"; placeholder?: string }): Promise<string | null>;
+export function askForInput(prompt: string, options: { default?: string | number; type: "number"; placeholder?: string }): Promise<number | null>;
+export function askForInput(prompt: string, options?: unknown): Promise<any> { native("askForInput"); }
+/** Asks a yes/no question. */
+export function confirm(message: string, title?: string): Promise<boolean> { native("confirm"); }
+/** Shows a message and waits until it is dismissed. */
+export function alert(message: string, title?: string): Promise<void> { native("alert"); }
+/** Runs another shortcut (by name or id) with `event.input = input` and resolves to its return value. */
+export function runShortcut(nameOrId: string, input?: unknown): Promise<any> { native("runShortcut"); }
+
 /** Opens a URL (web page, tel:, mailto:, geo:, app links...). */
 export function openUrl(url: string): void { native("openUrl"); }
 /** Opens an installed app by package name. */
@@ -181,6 +244,11 @@ export const device = {
   isHeadphonesConnected(): boolean { native("device.isHeadphonesConnected"); },
   model(): string { native("device.model"); },
   androidVersion(): number { native("device.androidVersion"); },
+};
+
+export const location = {
+  /** Current location (needs location permission). Resolves to null if unavailable. */
+  current(): Promise<{ lat: number; lng: number; accuracy: number } | null> { native("location.current"); },
 };
 
 export const volume = {

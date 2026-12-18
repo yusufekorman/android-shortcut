@@ -56,7 +56,12 @@ export default shortcut({
 ## Uygulama
 
 - **Kısayollar** ızgarası (dokun → çalıştır) ve **Otomasyonlar** (aç/kapat), çalışma günlüğü.
-- **Editör**: sözdizimi renklendirme, satır numaraları, hata satırına atlama, otomatik girinti, sembol çubuğu, 8 şablon.
+- **Editör**: sözdizimi renklendirme, satır numaraları, hata satırına atlama, otomatik girinti, sembol çubuğu, 12 şablon.
+- **Hızlı erişim**: ana ekran widget'ı (seçilen kısayollar), 3 Hızlı Ayarlar kutucuğu, Paylaş menüsünde
+  "Kısayolla çalıştır" (`on.share`), kısayolların birbirini çağırması (`runShortcut`).
+- **Etkileşim**: `chooseFromMenu`, `askForInput`, `confirm`, `alert` iletişim kutuları.
+- **Webhook**: yerel HTTP sunucusu (kısayolun dönüş değeri HTTP yanıtı olur) ve ntfy uyumlu aktarıcı.
+- **Konum**: `on.location` (Google Play Hizmetleri geofence) ve `location.current()`.
 - **Detay**: tetikleyiciler, eksik izinler için tek dokunuşla "İzin ver", eylemlerin blok görünümü, son çalışmalar.
 - **İçe aktarma**: `ashortcut://import?...` bağlantısı, QR kodu veya `.shortcut.json` dosyası; önizleme + onay.
 - Arka planda başarısız olan kısayollar satır numarasıyla bildirim gönderir.
@@ -111,14 +116,17 @@ de commit et (CI bunu kontrol eder).
 
 Elle yayımlamak için: `cd packages/android-shortcut && npm login && npm publish`.
 
-## Sınırlamalar (v0.1)
+## Sınırlamalar
 
 - Android 10+ arka plandan uygulama açmayı kısıtlar: tetikleyiciyle çalışan bir kısayol `openApp`/`openUrl`
   kullanıyorsa "Diğer uygulamaların üzerinde göster" izni gerekir; izin yoksa dokunulabilir bir bildirim gösterilir.
 - Wi-Fi adı (SSID) için konum izni gerekir. Bazı üreticiler (Xiaomi, Huawei vb.) arka plan servislerini kapatabilir;
   pil optimizasyonundan muaf tutmak gerekebilir.
-- `map`/`filter` gibi callback alan metotlar, sınıflar ve RegExp desteklenmez (derleyici alternatifini söyler).
-- Konum (geofence), SMS ve NFC tetikleyicileri henüz yok.
+- Sınıflar, `...spread` ve RegExp desteklenmez (derleyici alternatifini söyler).
+- Konum tetikleyicisi Google Play Hizmetleri ister ve "Konuma her zaman erişim" izni gerekir. Android bölge
+  geçişlerini pil tasarrufu için birkaç dakika gecikmeyle bildirebilir; 100 m'den küçük yarıçap desteklenmez.
+- Webhook (`on.webhook`) için yerel sunucu yalnızca aynı ağdan erişilebilir; internetten erişim aktarıcı (ntfy / `npx android-shortcut relay`) ile olur. FCM push yok.
+- SMS ve NFC tetikleyicileri henüz yok.
 
 ## Lisans
 

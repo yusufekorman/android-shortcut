@@ -55,8 +55,9 @@ QR kodu telefonun kamerasıyla okut (veya bağlantıyı aç): Kısayollar uygula
 | `check [yollar…]` | Yalnızca hata kontrolü (CI için) |
 | `link <dosya> [--qr] [--no-source]` | `ashortcut://import?...` bağlantısı / terminalde QR |
 | `api` | Tüm eylemleri ve gerektirdikleri izinleri listeler |
+| `relay [-p 8080] [--host 0.0.0.0] [--token X]` | Webhook aktarıcısı başlatır (ntfy uyumlu, aşağıya bak) |
 
-Şablonlar: `blank`, `battery-alert`, `morning-routine`, `wifi-home`, `headphones-music`, `night-mode`, `notification-forward`, `daily-counter`.
+Şablonlar: `blank`, `battery-alert`, `morning-routine`, `wifi-home`, `headphones-music`, `night-mode`, `notification-forward`, `daily-counter`, `webhook`, `quick-menu`, `arrive-home`, `share-link`.
 
 ## Tetikleyiciler (listener'lar)
 
@@ -73,8 +74,53 @@ QR kodu telefonun kamerasıyla okut (veya bağlantıyı aç): Kısayollar uygula
 | `on.screen("on" \| "off" \| "unlocked")` | Ekran olayları | `{ type, event }` |
 | `on.boot()` | Telefon açılınca | `{ type }` |
 | `on.notification({ app?, contains? })` | Bildirim gelince | `{ type, app, title, text }` |
+| `on.webhook("isim")` | Dışarıdan HTTP isteği gelince | `{ type, hook, body, json, method, query, headers, source }` |
+| `on.location({ lat, lng, radius?, name? }, "enter" \| "exit")` | Bölgeye girince / çıkınca (radius 100-10000 m, varsayılan 150) | `{ type, event, name, lat, lng }` |
+| `on.share({ types?: ["text", "url", "image", "file"] })` | Başka uygulamadan Paylaş → **Kısayolla çalıştır** | `{ type, text, url, subject, mimeType, files }` |
+
+Elle çalıştırmada `event.via` nereden başlatıldığını söyler: `"app"`, `"widget"`, `"tile"`, `"homescreen"`,
+`"link"` veya `"shortcut"` (`runShortcut` ile; o zaman `event.input` ve `event.caller` de dolu).
 
 `triggers` verilmezse kısayol yalnızca elle çalışır.
+
+### Webhook
+
+`on.webhook("kapi-zili")` iki yoldan tetiklenir; ikisi de uygulamada **Ayarlar → Webhook**'tan açılıp kapatılır,
+kısayolun ayrıntı ekranında hazır adresler (ve kopyalanabilir `curl` komutu) görünür.
+
+| Yol | Adres | Ne zaman |
+|---|---|---|
+| Yerel sunucu | `POST http://<telefon-ip>:8787/hook/kapi-zili?token=<anahtar>` | Aynı Wi-Fi'den (Home Assistant, bilgisayar). Port ve anahtar değiştirilebilir. |
+| Aktarıcı | `POST <sunucu>/<gizli-önek>-kapi-zili` | İnternetin her yerinden. Sunucu: `https://ntfy.sh`, kendi ntfy'ın ya da `npx android-shortcut relay`. |
+
+```ts
+export default shortcut({
+  name: "Kapı zili",
+  triggers: [on.webhook("kapi-zili")],
+  run(event) {
+    notify("🔔", `${event.json?.kim ?? "Biri"} kapıda`); // event.body ham metin, event.json ayrıştırılmış JSON
+    return { kapi: "açıldı" }; // yerel istekte HTTP yanıtı olur
+  },
+});
+```
+
+```bash
+curl -d '{"kim":"Ali"}' 'http://192.168.1.20:8787/hook/kapi-zili?token=...'
+curl -d '{"kim":"Ali"}' https://ntfy.sh/<gizli-önek>-kapi-zili
+```
+
+**Yanıt:** yerel sunucuya gelen istek, dinleyen tek bir kısayol varsa onun bitmesini (en çok 25 sn) bekler ve
+`run()`'ın döndürdüğü değeri yanıt olarak gönderir: metin → `text/plain`, diğer değerler → JSON, hiçbir şey →
+`{"ok":true}`, `{ status?, body?, headers? }` → tam kontrol. Hata olursa 500 ve hata mesajı döner. Beklemeden
+yanıt için `?async=1` ekle (202). Aktarıcı (ntfy) tek yönlü olduğu için orada yanıt yoktur.
+
+Aktarıcıyı kendin barındırmak için: `npx android-shortcut relay --port 8080 --token gizli` (ya da
+`import { createRelayServer } from "android-shortcut/relay"`). ntfy'ın JSON akışı protokolünü konuşur; telefon
+`GET /<konular>/json?since=<son-id>` ile bağlanır, kopukluktan sonra kaçırdığı mesajları (12 saate kadar) alır.
+
+Güvenlik: yerel sunucu anahtar ister; ntfy.sh herkese açıktır, konuyu bilen mesaj gönderebilir, bu yüzden gizli
+öneki paylaşma. Hassas işler için kendi aktarıcını `--token` ile çalıştır. Dinleyicinin arka planda kapanmaması
+için uygulama pil optimizasyonundan muafiyet ister.
 
 ## Eylemler
 
@@ -87,20 +133,37 @@ device.batteryLevel() .isCharging() .isOnline() .isWifiConnected() .wifiSsid() .
 volume.get("media") / volume.set("media", 40)   ringer.set("vibrate")   dnd.set(true)   brightness.set(30)
 clipboard.get() / clipboard.set(metin)   storage.get(k, varsayılan) / storage.set(k, v) / storage.remove(k)
 date.now() .format("HH:mm") .hour() .minute() .weekday()   wait(ms)   log(...)
+await location.current()  → { lat, lng, accuracy } | null
 intent.start({ action, data?, package?, extras? })   intent.broadcast({...})   settings.open("wifi")
 ```
 
 Tam liste: `npx android-shortcut api`.
 
+### Kullanıcıyla etkileşim
+
+```ts
+const secim = await chooseFromMenu("Ne yapalım?", ["Işıkları aç", "Kapıyı kilitle"]); // seçilen veya null
+const not = await askForInput("Not", { type: "multiline", default: "" });              // metin veya null
+const adet = await askForInput("Kaç tane?", { type: "number" });                       // sayı veya null
+if (await confirm("Emin misin?")) await alert("Tamam!", "Bitti");
+const sonuc = await runShortcut("Başka kısayol", { veri: 1 }); // onun event.input'u; dönüş değerini verir
+```
+
+Uygulama açıksa (ya da widget, kutucuk, ana ekran kısayolundan başlatıldıysa) iletişim kutusu hemen açılır.
+Arka planda (tetikleyiciyle) çalışırken "Diğer uygulamaların üzerinde göster" izni yoksa bir bildirim çıkar,
+dokununca soru açılır. 5 dakika içinde yanıtlanmazsa vazgeçilmiş sayılır (`null`, `confirm` için `false`).
+
 ## Desteklenen TypeScript
 
 `const`/`let`, `if/else`, `switch`, `for`, `for…of`, `while`, `do…while`, `break/continue`, `return`,
 `try/catch/finally`, `throw`, şablon metinler, nesne/dizi parçalama, `?.` ve `??`, `async/await`,
-üst düzey `function` tanımları (özyineleme dahil), üst düzey sabitler, `Math.*`, `JSON.*`, metin ve dizi
-metotları (`split`, `includes`, `push`, `join`, `slice`, `toFixed`…).
+`function` tanımları (üst düzeyde ve iç içe, özyineleme dahil), arrow function'lar ve closure'lar
+(varsayılan ve parçalanmış parametreler dahil), fonksiyonları değer olarak geçirme, `map`/`filter`/`forEach`/
+`find`/`findIndex`/`some`/`every`/`reduce`/`flatMap`/`sort((a, b) => …)`, üst düzey sabitler, `Math.*`,
+`JSON.*`, metin ve dizi metotları (`split`, `includes`, `push`, `join`, `slice`, `toFixed`…).
 
-Bilinçli olarak **desteklenmeyenler** (derleyici açık bir hata verir): iç içe/arrow fonksiyonlar ve
-callback alan metotlar (`map`, `filter` → `for…of` kullan), sınıflar, `new`, RegExp, başka paketlerden import.
+Bilinçli olarak **desteklenmeyenler** (derleyici açık bir hata verir): `...rest`/spread, sınıflar, `this`,
+`new`, RegExp, generator'lar, başka paketlerden import.
 
 ## Programatik kullanım
 

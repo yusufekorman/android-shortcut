@@ -20,4 +20,13 @@ num 3 -2 9 3.14 42 NaN 0.30000000000000004
 str **pad a;b;c c xxx
 ternary low false -15
 storage 1 fallback
+map 10,6,16,2 0,1,2,3 1,1
+filter 3 5 none
+index 2 -1 true true
+reduce 17 8 3
+sort bca 1,9,10
+counter 2 11 function
+fnexpr Selam Ali Merhaba Ayşe 2
+params 6 true {"k":1}
+dispatch 5 6 5381
 return done

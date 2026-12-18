@@ -93,6 +93,44 @@ export default shortcut({
     // storage
     storage.set("counter", (storage.get("counter", 0) as number) + 1);
     log("storage", storage.get("counter"), storage.get("missing", "fallback"));
+    // closures & callbacks
+    const nums = [5, 3, 8, 1];
+    log("map", nums.map((x) => x * 2).join(","), nums.map((x, i) => i).join(","), [1, 2].map(fib).join(","));
+    log("filter", nums.filter((x) => x > 2).length, nums.find((x) => x > 4) ?? "none", nums.find((x) => x > 99) ?? "none");
+    log("index", nums.findIndex((x) => x === 8), nums.findIndex((x) => x === 9), nums.some((x) => x > 7), nums.every((x) => x > 0));
+    log("reduce", nums.reduce((acc, x) => acc + x, 0), nums.reduce((acc, x) => (x > acc ? x : acc)), [[1, 2], [3]].flatMap((x) => x).length);
+    const people = [{ n: "b", age: 30 }, { n: "a", age: 25 }, { n: "c", age: 30 }];
+    people.sort((p, q) => q.age - p.age);
+    log("sort", people.map((p) => p.n).join(""), [10, 9, 1].sort((x, y) => x - y).join(","));
+    function makeCounter(start = 0) {
+      let count = start;
+      return () => {
+        count += 1;
+        return count;
+      };
+    }
+    const c1 = makeCounter();
+    const c2 = makeCounter(10);
+    c1();
+    log("counter", c1(), c2(), typeof c1);
+    const greet = function (name: string, greeting = "Selam") {
+      return `${greeting} ${name}`;
+    };
+    log("fnexpr", greet("Ali"), greet("Ayşe", "Merhaba"), ((x: number) => x + 1)(1));
+    const sumPair = ({ x, y }: { x: number; y: number }, [z]: number[]) => x + y + z;
+    log("params", sumPair({ x: 1, y: 2 }, [3]), isEven(10), JSON.stringify({ f: greet, k: 1 }));
+    function isEven(k: number): boolean {
+      return k === 0 ? true : isOdd(k - 1);
+    }
+    function isOdd(k: number): boolean {
+      return k === 0 ? false : isEven(k - 1);
+    }
+    const ops: Record<string, (a: number, b: number) => number> = { add: (p, q) => p + q, mul: (p, q) => p * q };
+    let seen = "";
+    nums.forEach((x) => {
+      seen += x;
+    });
+    log("dispatch", ops["add"](2, 3), ops["mul"](2, 3), seen);
     return "done";
   },
 });

@@ -50,7 +50,7 @@ object ShortcutRunner {
      * Executes the shortcut and records the result. Background (non-manual) runs of a disabled
      * shortcut are ignored. Returns null if the shortcut no longer exists.
      */
-    suspend fun runNow(context: Context, id: String, event: Map<String, Any?>): RunResult? {
+    suspend fun runNow(context: Context, id: String, event: Map<String, Any?>, depth: Int = 0): RunResult? {
         val repo = App.instance.repository
         val sc = repo.find(id) ?: return null
         val trigger = event["type"] as? String ?: "manual"
@@ -58,7 +58,7 @@ object ShortcutRunner {
 
         _running.update { it + id }
         val result = try {
-            Execution.run(sc.ir, AndroidHost(context, sc.ir.name), PrefsStore(context), event)
+            Execution.run(sc.ir, AndroidHost(context, sc.ir.name, depth), PrefsStore(context), event)
         } finally {
             _running.update { it - id }
         }
@@ -68,7 +68,7 @@ object ShortcutRunner {
                 ok = result.ok, error = result.error, line = result.line, logs = result.logs, durationMs = result.durationMs,
             ),
         )
-        if (!result.ok && !(App.instance.isInForeground && trigger == "manual")) notifyFailure(context, id, sc.ir.name, result)
+        if (!result.ok && depth == 0 && !(App.instance.isInForeground && trigger == "manual")) notifyFailure(context, id, sc.ir.name, result)
         return result
     }
 

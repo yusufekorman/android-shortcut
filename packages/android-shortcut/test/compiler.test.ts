@@ -211,10 +211,6 @@ describe("errors", () => {
     expect(errors(body(`const a = 1; a = 2;`))[0]!.message).toMatch(/const/);
   });
 
-  it("explains unsupported callbacks", () => {
-    expect(errors(body(`[1].map((x) => x);`))[0]!.message).toMatch(/for \(const x of liste\)/);
-  });
-
   it("reports syntax errors with location", () => {
     const [err] = errors(body(`if (`));
     expect(err!.message).toMatch(/Sözdizimi/);
@@ -225,8 +221,80 @@ describe("errors", () => {
     expect(errors(body(`foo(); bar(); new Date();`)).length).toBe(3);
   });
 
-  it("rejects break outside loops and nested functions", () => {
+  it("rejects break outside loops and inside callbacks", () => {
     expect(errors(body(`if (true) { break; }`))[0]!.message).toMatch(/break/);
-    expect(errors(body(`function f() {}`))[0]!.message).toMatch(/üst düzey/);
+    expect(errors(body(`for (const x of [1]) { [1].forEach(() => { break; }); }`)).length).toBeGreaterThan(0);
+  });
+});
+
+describe("webhook trigger", () => {
+  it("parses on.webhook and requests battery optimisation exemption", () => {
+    const sc = ok(`${header}export default shortcut({ name: "W", triggers: [on.webhook("kapi-zili")], run(e) { log(e.body, e.json?.kim); } });`);
+    expect(sc.triggers).toEqual([{ type: "webhook", hook: "kapi-zili" }]);
+    expect(sc.permissions).toContain("batteryOptimization");
+  });
+
+  it("validates the hook name", () => {
+    expect(errors(`${header}export default shortcut({ name: "W", triggers: [on.webhook("Kapı Zili")], run() {} });`)[0]!.message).toMatch(/on.webhook/);
+  });
+});
+
+describe("closures", () => {
+  it("compiles arrow functions, callbacks and value calls", () => {
+    const sc = ok(`${header}
+function twice(n: number) { return n * 2; }
+export default shortcut({ name: "C", run() {
+  const add = (a: number, b = 1) => a + b;
+  const xs = [1, 2, 3].map((x) => add(x)).filter(function (x) { return x > 2; });
+  log(xs.map(twice), inner(2), ((y: number) => y)(1));
+  function inner(k: number) { return k + 1; }
+} });`);
+    const body = (sc.actions.at(-1) as any).body;
+    expect(body[0]).toMatchObject({ k: "let", name: "inner", value: { k: "fn", params: ["k"], name: "inner" } });
+    expect(body[1]).toMatchObject({ k: "let", name: "add", value: { k: "fn", params: ["a", "b"] } });
+    expect(body[1].value.body[0]).toMatchObject({ k: "set", op: "??=", target: { k: "var", name: "b" } });
+    const json = JSON.stringify(sc);
+    expect(json).toContain('"k":"apply","fn":{"k":"var","name":"add"}');
+    expect(json).toContain('"k":"method","obj":{"k":"arr"');
+    expect(json).toContain('"name":"map","args":[{"k":"var","name":"twice"}]');
+  });
+
+  it("supports destructured parameters", () => {
+    const sc = ok(`${header}export default shortcut({ name: "C", run() { const f = ({ a }: any, [b]: number[]) => a + b; log(f({ a: 1 }, [2])); } });`);
+    expect(JSON.stringify(sc)).toContain('"params":["$t0","$t1"]');
+  });
+
+  it("rejects rest parameters and unknown methods", () => {
+    expect(errors(`${header}export default shortcut({ name: "C", run() { const f = (...a: any[]) => a; } });`)[0]!.message).toMatch(/rest/);
+    expect(errors(`${header}export default shortcut({ name: "C", run() { [1].mapp((x) => x); } });`)[0]!.message).toMatch(/'map' mi/);
+  });
+});
+
+describe("interaction, location and share", () => {
+  it("compiles prompts and runShortcut", () => {
+    // no imports: the DSL names are available as globals (as in the app's editor)
+    const sc = ok(`export default shortcut({ name: "I", triggers: [on.time("08:00")], async run() {
+      const c = await chooseFromMenu("Ne?", ["a", "b"]);
+      const n = await askForInput("Kaç?", { type: "number" });
+      if (await confirm("Emin?")) await alert("Tamam");
+      const r = await runShortcut("Diğer", { c, n });
+      const here = await location.current();
+      log(r, here?.lat);
+    } });`);
+    expect(sc.permissions).toEqual(expect.arrayContaining(["overlay", "location"]));
+    expect(JSON.stringify(sc)).toContain('"fn":"runShortcut"');
+  });
+
+  it("validates location and share triggers", () => {
+    const sc = ok(`${header}export default shortcut({ name: "L", triggers: [on.location({ lat: 41.01, lng: 28.97, radius: 200, name: "Ev" }, "exit"), on.share({ types: ["url", "image"] })], run() {} });`);
+    expect(sc.triggers).toEqual([
+      { type: "location", lat: 41.01, lng: 28.97, radius: 200, event: "exit", name: "Ev" },
+      { type: "share", types: ["url", "image"] },
+    ]);
+    expect(sc.permissions).toEqual(expect.arrayContaining(["location", "backgroundLocation"]));
+    expect(ok(`${header}export default shortcut({ name: "L", triggers: [on.location({ lat: 1, lng: 2 })], run() {} });`).triggers[0]).toMatchObject({ radius: 150, event: "enter" });
+    expect(errors(`${header}export default shortcut({ name: "L", triggers: [on.location({ lat: 100, lng: 2 })], run() {} });`)[0]!.message).toMatch(/on.location/);
+    expect(errors(`${header}export default shortcut({ name: "L", triggers: [on.location({ lat: 1, lng: 2, radius: 20 })], run() {} });`)[0]!.message).toMatch(/radius/);
+    expect(errors(`${header}export default shortcut({ name: "S", triggers: [on.share({ types: ["pdf"] })], run() {} });`)[0]!.message).toMatch(/types/);
   });
 });

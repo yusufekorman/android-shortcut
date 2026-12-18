@@ -18,13 +18,15 @@ class RunShortcutActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val id = intent?.data?.lastPathSegment
+        val data = intent?.data
+        val id = data?.lastPathSegment
+        val via = data?.getQueryParameter("via") ?: "homescreen"
         if (id == null || App.instance.repository.find(id) == null) {
             Toast.makeText(this, "Kısayol bulunamadı", Toast.LENGTH_SHORT).show()
             finish()
             return
         }
-        val job = ShortcutRunner.launch(this, id, mapOf("type" to "manual", "source" to "homescreen"))
+        val job = ShortcutRunner.launch(this, id, mapOf("type" to "manual", "via" to via))
         scope.launch {
             withTimeoutOrNull(3_000) { job.join() }
             finish()

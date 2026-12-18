@@ -1,6 +1,9 @@
 package dev.androidshortcut.ui
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Webhook
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.Bluetooth
@@ -52,6 +55,13 @@ object Visuals {
         Color(0xFF5856D6)
     }
 
+    /** ARGB int of the shortcut color (for RemoteViews). */
+    fun colorArgb(hex: String?): Int = try {
+        android.graphics.Color.parseColor(hex ?: "#5856D6")
+    } catch (e: IllegalArgumentException) {
+        0xFF5856D6.toInt()
+    }
+
     fun triggerIcon(type: String): ImageVector = when (type) {
         "manual" -> Icons.Rounded.TouchApp
         "time" -> Icons.Rounded.Schedule
@@ -64,6 +74,9 @@ object Visuals {
         "screen" -> Icons.Rounded.ScreenLockPortrait
         "boot" -> Icons.Rounded.PowerSettingsNew
         "notification" -> Icons.Rounded.Notifications
+        "webhook" -> Icons.Rounded.Webhook
+        "location" -> Icons.Rounded.LocationOn
+        "share" -> Icons.Rounded.IosShare
         else -> Icons.Rounded.Bolt
     }
 

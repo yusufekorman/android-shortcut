@@ -16,6 +16,7 @@ import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compile, type Diagnostic } from "./compiler/index.js";
 import { FUNCTIONS } from "./registry.js";
+import { createRelayServer } from "./relay.js";
 import type { ShortcutFile } from "./ir.js";
 
 const PKG_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -38,18 +39,18 @@ interface Args {
 
 function parseArgs(argv: string[]): Args {
   const out: Args = { _: [], flags: {} };
-  const short: Record<string, string> = { t: "template", o: "out", h: "help", v: "version", d: "dir" };
+  const short: Record<string, string> = { t: "template", o: "out", h: "help", v: "version", d: "dir", p: "port" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (a.startsWith("--")) {
       const [k, v] = a.slice(2).split("=", 2) as [string, string | undefined];
       if (k.startsWith("no-")) out.flags[k.slice(3)] = false;
       else if (v !== undefined) out.flags[k] = v;
-      else if (["template", "out", "dir", "name"].includes(k) && argv[i + 1] && !argv[i + 1]!.startsWith("-")) out.flags[k] = argv[++i]!;
+      else if (["template", "out", "dir", "name", "port", "host", "token"].includes(k) && argv[i + 1] && !argv[i + 1]!.startsWith("-")) out.flags[k] = argv[++i]!;
       else out.flags[k] = true;
     } else if (a.startsWith("-") && a.length === 2) {
       const k = short[a[1]!] ?? a[1]!;
-      if (["template", "out", "dir"].includes(k) && argv[i + 1]) out.flags[k] = argv[++i]!;
+      if (["template", "out", "dir", "port"].includes(k) && argv[i + 1]) out.flags[k] = argv[++i]!;
       else out.flags[k] = true;
     } else out._.push(a);
   }
@@ -291,7 +292,21 @@ function cmdApi() {
   console.log(bold("tetikleyiciler (on.*)"));
   console.log("  on.manual() on.time('07:30', { days }) on.interval(15) on.battery({ below }) on.charging('connected')");
   console.log("  on.wifi('connected', { ssid }) on.bluetooth('connected', { device }) on.headphones('plugged')");
-  console.log("  on.screen('unlocked') on.boot() on.notification({ app, contains })");
+  console.log("  on.screen('unlocked') on.boot() on.notification({ app, contains }) on.webhook('isim')");
+  console.log("  on.location({ lat, lng, radius? }, 'enter' | 'exit') on.share({ types? })");
+}
+
+function cmdRelay(args: Args) {
+  const port = Number(args.flags.port ?? process.env.PORT ?? 8080);
+  const host = String(args.flags.host ?? "0.0.0.0");
+  const token = typeof args.flags.token === "string" ? args.flags.token : process.env.RELAY_TOKEN;
+  const server = createRelayServer({ token, log: (l) => console.log(dim(new Date().toISOString().slice(11, 19)) + " " + l) });
+  server.listen(port, host, () => {
+    console.log(`${green("✓")} Webhook aktarıcısı çalışıyor: http://${host === "0.0.0.0" ? "localhost" : host}:${port}`);
+    console.log(dim("  Uygulamada: Ayarlar → Webhook → Aktarıcı sunucusu = bu adres (dışarıdan erişilebilir olmalı)"));
+    console.log(dim("  Yayınla:    curl -d '{\"x\":1}' http://SUNUCU:" + port + "/<gizli>-<hook>"));
+    if (token) console.log(dim("  Kimlik:     Authorization: Bearer <token> veya ?token=<token> zorunlu"));
+  });
 }
 
 function countActions(sc: ShortcutFile): number {
@@ -319,6 +334,7 @@ ${bold("Komutlar")}
   check [yollar...]                 Yalnızca hataları kontrol eder
   link <dosya> [--qr]               Telefona aktarma bağlantısı / QR kodu üretir
   api                               Kullanılabilir eylemleri listeler
+  relay [-p 8080] [--token X]       Webhook aktarıcısı (ntfy uyumlu) başlatır
 `);
 }
 
@@ -346,6 +362,8 @@ async function main() {
       return cmdLink(args);
     case "api":
       return cmdApi();
+    case "relay":
+      return cmdRelay(args);
     case "-v":
     case "--version":
       return console.log(VERSION);
