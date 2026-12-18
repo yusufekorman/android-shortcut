@@ -318,6 +318,7 @@ class Compiler {
       if (tr.type === "wifi" && tr.ssid) this.permissions.add("location");
       if (tr.type === "notification") this.permissions.add("notificationListener");
       if (tr.type === "time") this.permissions.add("exactAlarm");
+      if (tr.type === "webhook") this.permissions.add("batteryOptimization");
     }
 
     if (!runNode) throw new CompileFailure("Kısayolun bir 'run' fonksiyonu olmalı", obj);
@@ -430,6 +431,13 @@ class Compiler {
       case "notification": {
         const { app, contains } = opt(0);
         return { type: "notification", ...(typeof app === "string" && { app }), ...(typeof contains === "string" && { contains }) };
+      }
+      case "webhook": {
+        const hook = args[0];
+        if (typeof hook !== "string" || !/^[a-z0-9][a-z0-9_-]{0,39}$/.test(hook)) {
+          throw new CompileFailure("on.webhook('isim') bekler: küçük harf, rakam, - ve _ (en fazla 40 karakter), ör. on.webhook('kapi-zili')", n);
+        }
+        return { type: "webhook", hook };
       }
     }
     throw new CompileFailure("Bilinmeyen tetikleyici", n);

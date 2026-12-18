@@ -55,8 +55,9 @@ QR kodu telefonun kamerasıyla okut (veya bağlantıyı aç): Kısayollar uygula
 | `check [yollar…]` | Yalnızca hata kontrolü (CI için) |
 | `link <dosya> [--qr] [--no-source]` | `ashortcut://import?...` bağlantısı / terminalde QR |
 | `api` | Tüm eylemleri ve gerektirdikleri izinleri listeler |
+| `relay [-p 8080] [--host 0.0.0.0] [--token X]` | Webhook aktarıcısı başlatır (ntfy uyumlu, aşağıya bak) |
 
-Şablonlar: `blank`, `battery-alert`, `morning-routine`, `wifi-home`, `headphones-music`, `night-mode`, `notification-forward`, `daily-counter`.
+Şablonlar: `blank`, `battery-alert`, `morning-routine`, `wifi-home`, `headphones-music`, `night-mode`, `notification-forward`, `daily-counter`, `webhook`.
 
 ## Tetikleyiciler (listener'lar)
 
@@ -73,8 +74,42 @@ QR kodu telefonun kamerasıyla okut (veya bağlantıyı aç): Kısayollar uygula
 | `on.screen("on" \| "off" \| "unlocked")` | Ekran olayları | `{ type, event }` |
 | `on.boot()` | Telefon açılınca | `{ type }` |
 | `on.notification({ app?, contains? })` | Bildirim gelince | `{ type, app, title, text }` |
+| `on.webhook("isim")` | Dışarıdan HTTP isteği gelince | `{ type, hook, body, json, method, query, headers, source }` |
 
 `triggers` verilmezse kısayol yalnızca elle çalışır.
+
+### Webhook
+
+`on.webhook("kapi-zili")` iki yoldan tetiklenir; ikisi de uygulamada **Ayarlar → Webhook**'tan açılıp kapatılır,
+kısayolun ayrıntı ekranında hazır adresler (ve kopyalanabilir `curl` komutu) görünür.
+
+| Yol | Adres | Ne zaman |
+|---|---|---|
+| Yerel sunucu | `POST http://<telefon-ip>:8787/hook/kapi-zili?token=<anahtar>` | Aynı Wi-Fi'den (Home Assistant, bilgisayar). Port ve anahtar değiştirilebilir. |
+| Aktarıcı | `POST <sunucu>/<gizli-önek>-kapi-zili` | İnternetin her yerinden. Sunucu: `https://ntfy.sh`, kendi ntfy'ın ya da `npx android-shortcut relay`. |
+
+```ts
+export default shortcut({
+  name: "Kapı zili",
+  triggers: [on.webhook("kapi-zili")],
+  run(event) {
+    notify("🔔", `${event.json?.kim ?? "Biri"} kapıda`); // event.body ham metin, event.json ayrıştırılmış JSON
+  },
+});
+```
+
+```bash
+curl -d '{"kim":"Ali"}' 'http://192.168.1.20:8787/hook/kapi-zili?token=...'
+curl -d '{"kim":"Ali"}' https://ntfy.sh/<gizli-önek>-kapi-zili
+```
+
+Aktarıcıyı kendin barındırmak için: `npx android-shortcut relay --port 8080 --token gizli` (ya da
+`import { createRelayServer } from "android-shortcut/relay"`). ntfy'ın JSON akışı protokolünü konuşur; telefon
+`GET /<konular>/json?since=<son-id>` ile bağlanır, kopukluktan sonra kaçırdığı mesajları (12 saate kadar) alır.
+
+Güvenlik: yerel sunucu anahtar ister; ntfy.sh herkese açıktır, konuyu bilen mesaj gönderebilir, bu yüzden gizli
+öneki paylaşma. Hassas işler için kendi aktarıcını `--token` ile çalıştır. Dinleyicinin arka planda kapanmaması
+için uygulama pil optimizasyonundan muafiyet ister.
 
 ## Eylemler
 

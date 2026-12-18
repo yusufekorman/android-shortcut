@@ -118,6 +118,7 @@ Elle yayımlamak için: `cd packages/android-shortcut && npm login && npm publis
 - Wi-Fi adı (SSID) için konum izni gerekir. Bazı üreticiler (Xiaomi, Huawei vb.) arka plan servislerini kapatabilir;
   pil optimizasyonundan muaf tutmak gerekebilir.
 - `map`/`filter` gibi callback alan metotlar, sınıflar ve RegExp desteklenmez (derleyici alternatifini söyler).
+- Webhook (`on.webhook`) için yerel sunucu yalnızca aynı ağdan erişilebilir; internetten erişim aktarıcı (ntfy / `npx android-shortcut relay`) ile olur. FCM push yok.
 - Konum (geofence), SMS ve NFC tetikleyicileri henüz yok.
 
 ## Lisans

@@ -41,7 +41,11 @@
       "types": "./dist/ir.d.ts",
       "default": "./dist/ir.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./relay": {
+      "types": "./dist/relay.d.ts",
+      "default": "./dist/relay.js"
+    }
   },
   "files": [
     "dist",

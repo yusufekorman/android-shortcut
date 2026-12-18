@@ -25,12 +25,12 @@ import java.util.concurrent.TimeUnit
  * Keeps the system in sync with the enabled shortcuts' triggers:
  *  - `time`      → exact alarms (AlarmReceiver)
  *  - `interval`  → periodic WorkManager jobs
- *  - device events (battery, charging, wifi, bluetooth, headphones, screen) → ListenerService
+ *  - device events (battery, charging, wifi, bluetooth, headphones, screen) and `webhook` → ListenerService
  *  - `notification` → NotificationTriggerService (bound by the system once access is granted)
  *  - `boot`      → BootReceiver
  */
 object TriggerManager {
-    val LISTENER_TYPES = setOf("battery", "charging", "wifi", "bluetooth", "headphones", "screen")
+    val LISTENER_TYPES = setOf("battery", "charging", "wifi", "bluetooth", "headphones", "screen", "webhook")
     private const val PREFS = "triggers"
 
     fun sync(context: Context) {

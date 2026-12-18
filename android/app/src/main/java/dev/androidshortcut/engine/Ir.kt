@@ -40,6 +40,7 @@ data class Trigger(val type: String, val props: Map<String, Any?>) {
         "headphones" -> if (str("event") == "plugged") "Kulaklık takılınca" else "Kulaklık çıkınca"
         "screen" -> when (str("event")) { "on" -> "Ekran açılınca"; "off" -> "Ekran kapanınca"; else -> "Kilit açılınca" }
         "boot" -> "Telefon açılınca"
+        "webhook" -> "Webhook: ${str("hook")}"
         "notification" -> "Bildirim gelince" + listOfNotNull(str("app"), str("contains")?.let { "“$it”" }).joinToString(" ", prefix = " ").trimEnd()
         else -> type
     }

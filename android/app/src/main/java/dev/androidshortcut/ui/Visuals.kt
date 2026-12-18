@@ -1,6 +1,7 @@
 package dev.androidshortcut.ui
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Webhook
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.Bluetooth
@@ -64,6 +65,7 @@ object Visuals {
         "screen" -> Icons.Rounded.ScreenLockPortrait
         "boot" -> Icons.Rounded.PowerSettingsNew
         "notification" -> Icons.Rounded.Notifications
+        "webhook" -> Icons.Rounded.Webhook
         else -> Icons.Rounded.Bolt
     }
 

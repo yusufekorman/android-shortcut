@@ -206,6 +206,12 @@ fun DetailScreen(id: String, onBack: () -> Unit, onEdit: (String) -> Unit) {
                     }
                 }
 
+                val hooks = sc.ir.triggers.filter { it.type == "webhook" }.mapNotNull { it.str("hook") }
+                if (hooks.isNotEmpty()) {
+                    item { SectionHeader("Webhook adresleri") }
+                    item { WebhookAddresses(hooks) }
+                }
+
                 val caps = Capability.required(sc)
                 if (caps.isNotEmpty()) {
                     item { SectionHeader("İzinler") }

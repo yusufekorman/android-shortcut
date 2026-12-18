@@ -45,7 +45,9 @@ export type TriggerSpec =
   | { type: "headphones"; event: "plugged" | "unplugged" }
   | { type: "screen"; event: "on" | "off" | "unlocked" }
   | { type: "boot" }
-  | { type: "notification"; app?: string; contains?: string };
+  | { type: "notification"; app?: string; contains?: string }
+  /** Incoming HTTP request on the phone's local server or via a relay (ntfy-compatible). */
+  | { type: "webhook"; hook: string };
 
 // ---------------------------------------------------------------------------
 // Statements

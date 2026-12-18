@@ -230,3 +230,15 @@ describe("errors", () => {
     expect(errors(body(`function f() {}`))[0]!.message).toMatch(/üst düzey/);
   });
 });
+
+describe("webhook trigger", () => {
+  it("parses on.webhook and requests battery optimisation exemption", () => {
+    const sc = ok(`${header}export default shortcut({ name: "W", triggers: [on.webhook("kapi-zili")], run(e) { log(e.body, e.json?.kim); } });`);
+    expect(sc.triggers).toEqual([{ type: "webhook", hook: "kapi-zili" }]);
+    expect(sc.permissions).toContain("batteryOptimization");
+  });
+
+  it("validates the hook name", () => {
+    expect(errors(`${header}export default shortcut({ name: "W", triggers: [on.webhook("Kapı Zili")], run() {} });`)[0]!.message).toMatch(/on.webhook/);
+  });
+});

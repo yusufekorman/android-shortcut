@@ -29,6 +29,7 @@ import dev.androidshortcut.App
 import dev.androidshortcut.MainActivity
 import dev.androidshortcut.R
 import dev.androidshortcut.host.AndroidHost
+import dev.androidshortcut.webhook.WebhookHub
 
 /**
  * Foreground service that listens for device events while at least one enabled shortcut has a
@@ -44,6 +45,7 @@ class ListenerService : Service() {
     private var lastBattery = -1
     private var startedAt = 0L
     private val wifiNetworks = mutableMapOf<Network, String?>()
+    private val webhooks by lazy { WebhookHub(applicationContext) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -73,9 +75,14 @@ class ListenerService : Service() {
     private fun refresh() {
         val types = TriggerManager.LISTENER_TYPES.filter { TriggerManager.matching(it).isNotEmpty() }.toSet()
         if (types.isEmpty()) {
+            webhooks.stop()
             stopSelf()
             return
         }
+        // Restarts the server / relay when hooks or webhook settings changed.
+        webhooks.update(
+            TriggerManager.matching("webhook").flatMap { sc -> sc.ir.triggers.filter { it.type == "webhook" }.mapNotNull { it.str("hook") } }.toSet(),
+        )
         if (types == registeredTypes) return
         unregisterAll()
         registeredTypes = types
@@ -221,6 +228,7 @@ class ListenerService : Service() {
 
     override fun onDestroy() {
         unregisterAll()
+        webhooks.stop()
         super.onDestroy()
     }
 

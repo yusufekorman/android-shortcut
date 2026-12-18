@@ -12,6 +12,8 @@ export type Permission =
   | "dndAccess"
   | "writeSettings"
   | "exactAlarm"
+  /** Exemption from battery optimisation — keeps webhook connections alive. */
+  | "batteryOptimization"
   /** "Display over other apps" — lets triggered shortcuts open apps/pages from the background. */
   | "overlay";
 
@@ -133,5 +135,5 @@ export const NAMESPACES = new Set(
 
 export const TRIGGER_NAMES = [
   "manual", "time", "interval", "battery", "charging", "wifi",
-  "bluetooth", "headphones", "screen", "boot", "notification",
+  "bluetooth", "headphones", "screen", "boot", "notification", "webhook",
 ] as const;

@@ -43,6 +43,7 @@ fun AppNav(openShortcut: MutableStateFlow<String?>) {
                 onEdit = { nav.navigate("editor?id=$it") },
                 onNew = { nav.navigate("editor?template=$it") },
                 onRuns = { nav.navigate("runs") },
+                onSettings = { nav.navigate("settings") },
             )
         }
         composable("detail/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
@@ -77,5 +78,6 @@ fun AppNav(openShortcut: MutableStateFlow<String?>) {
             }
         }
         composable("runs") { RunsScreen(onBack = { nav.popBackStack() }) }
+        composable("settings") { SettingsScreen(onBack = { nav.popBackStack() }) }
     }
 }

@@ -25,6 +25,7 @@ enum class Capability(val key: String, val title: String, val reason: String) {
     WRITE_SETTINGS("writeSettings", "Sistem ayarlarını değiştirme", "Ekran parlaklığını ayarlamak için"),
     EXACT_ALARM("exactAlarm", "Alarm ve hatırlatıcılar", "Belirli saatte tam zamanında çalışmak için"),
     OVERLAY("overlay", "Diğer uygulamaların üzerinde göster", "Arka plandan uygulama ve bağlantı açmak için"),
+    BATTERY_OPTIMIZATION("batteryOptimization", "Pil optimizasyonundan muaf", "Webhook dinleyicisinin arka planda kapanmaması için (Ayarlar'da \"Kısayollar\" → Kısıtlanmamış)"),
     ;
 
     /** Runtime permissions requested with the system dialog; empty = opened in Settings. */
@@ -48,6 +49,7 @@ enum class Capability(val key: String, val title: String, val reason: String) {
         WRITE_SETTINGS -> Settings.System.canWrite(context)
         EXACT_ALARM -> Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
         OVERLAY -> Settings.canDrawOverlays(context)
+        BATTERY_OPTIMIZATION -> context.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
     }
 
     /** Settings screen for capabilities that are not runtime permissions (or were denied permanently). */
@@ -65,6 +67,8 @@ enum class Capability(val key: String, val title: String, val reason: String) {
             WRITE_SETTINGS -> Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, pkg)
             EXACT_ALARM -> if (Build.VERSION.SDK_INT >= 31) Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg) else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
             OVERLAY -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg)
+            // The list screen needs no special permission (ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS would).
+            BATTERY_OPTIMIZATION -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
         }
     }

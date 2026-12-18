@@ -31,5 +31,6 @@ object Templates {
         "night-mode" to "Gece modu",
         "notification-forward" to "Bildirim iletici",
         "daily-counter" to "Günlük sayaç",
+        "webhook" to "Webhook ile çalıştır",
     )
 }

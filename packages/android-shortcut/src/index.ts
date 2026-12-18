@@ -42,6 +42,14 @@ export interface ShortcutEvent {
   text?: string;
   /** time: scheduled time "HH:mm" */
   at?: string;
+  /** webhook: name, request body, parsed JSON body (or null), and where it came from */
+  hook?: string;
+  body?: string;
+  json?: any;
+  method?: string;
+  query?: Record<string, string>;
+  headers?: Record<string, string>;
+  source?: "local" | "relay";
 }
 
 export type IconName =
@@ -98,6 +106,15 @@ export const on = {
   boot: (): TriggerSpec => ({ type: "boot" }),
   /** When a notification is posted (needs notification access). */
   notification: (options: { app?: string; contains?: string } = {}): TriggerSpec => ({ type: "notification", ...options }),
+  /**
+   * When a webhook named `hook` is called. The phone listens on its local HTTP server
+   * (same Wi-Fi) and/or a relay (ntfy.sh, self-hosted ntfy or `android-shortcut relay`)
+   * — configured in the app, not in code.
+   *
+   *   local: POST http://<phone-ip>:8787/hook/<hook>?token=<token>
+   *   relay: POST https://ntfy.sh/<secret>-<hook>
+   */
+  webhook: (hook: string): TriggerSpec => ({ type: "webhook", hook }),
 };
 
 // ---------------------------------------------------------------------------
