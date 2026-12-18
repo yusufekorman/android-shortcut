@@ -93,8 +93,20 @@ fun DetailScreen(id: String, onBack: () -> Unit, onEdit: (String) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var permissionTick by remember { mutableIntStateOf(0) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { permissionTick++ }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissionTick++ }
+    // Location triggers are registered once the permissions are granted (possibly in Settings).
+    val resync = {
+        if (repo.find(id)?.ir?.triggers?.any { it.type == "location" } == true) {
+            scope.launch(Dispatchers.IO) { TriggerManager.sync(context) }
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        permissionTick++
+        resync()
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        permissionTick++
+        resync()
+    }
 
     val sc = state.shortcuts.firstOrNull { it.id == id }
 
@@ -163,7 +175,7 @@ fun DetailScreen(id: String, onBack: () -> Unit, onEdit: (String) -> Unit) {
                     val isRunning = sc.id in running
                     Button(
                         onClick = {
-                            val job = ShortcutRunner.launch(context, sc.id, mapOf("type" to "manual"))
+                            val job = ShortcutRunner.launch(context, sc.id, mapOf("type" to "manual", "via" to "app"))
                             scope.launch {
                                 job.join()
                                 val last = repo.runs.value.firstOrNull { it.shortcutId == sc.id }
@@ -179,6 +191,9 @@ fun DetailScreen(id: String, onBack: () -> Unit, onEdit: (String) -> Unit) {
                         Text(if (isRunning) "Çalışıyor…" else "Şimdi çalıştır")
                     }
                 }
+
+                item { SectionHeader("Hızlı erişim") }
+                item { QuickAccessCard(sc) }
 
                 item { SectionHeader("Tetikleyiciler") }
                 item {
@@ -236,7 +251,12 @@ fun DetailScreen(id: String, onBack: () -> Unit, onEdit: (String) -> Unit) {
                                     trailingContent = {
                                         if (!granted && cap.available) {
                                             FilledTonalButton(onClick = {
-                                                val runtime = cap.runtimePermissions
+                                                // Background location can only be granted after foreground location.
+                                                val runtime = if (cap == Capability.BACKGROUND_LOCATION && !Capability.LOCATION.isGranted(context)) {
+                                                    Capability.LOCATION.runtimePermissions
+                                                } else {
+                                                    cap.runtimePermissions
+                                                }
                                                 if (runtime.isNotEmpty()) permissionLauncher.launch(runtime)
                                                 else runCatching { context.startActivity(cap.settingsIntent(context)) }
                                             }) { Text("İzin ver") }

@@ -29,17 +29,21 @@ class WebhookNetworkTest {
         val got = CopyOnWriteArrayList<Pair<String, String>>()
         val server = LocalWebhookServer(port, "tok") { hook, req ->
             got += hook to req.body
-            if (hook == "kapi") 1 else 0
+            if (hook == "kapi") HttpReply.fromReturn(mapOf("status" to 201.0, "body" to "Hoş geldin", "headers" to mapOf("X-Kim" to "Ali")))
+            else HttpReply.json(404, mapOf("ok" to false))
         }
         server.start()
         try {
             Thread.sleep(300)
             val base = "http://127.0.0.1:$port"
-            assertEquals(202 to """{"ok":true,"matched":1}""", post("$base/hook/kapi?token=tok", """{"kim":"Ali"}"""))
+            assertEquals(201 to "Hoş geldin", post("$base/hook/kapi?token=tok", """{"kim":"Ali"}"""))
+            val c = URL("$base/hook/kapi?token=tok").openConnection() as HttpURLConnection
+            assertEquals("Ali", c.getHeaderField("X-Kim"))
+            assertEquals("text/plain; charset=utf-8", c.contentType)
             assertEquals(401, post("$base/hook/kapi?token=yanlis", "x").first)
             assertEquals(404, post("$base/hook/yok?token=tok", "x").first)
             assertEquals(404, post("$base/baska/yol?token=tok", "x").first)
-            assertEquals(listOf("kapi" to """{"kim":"Ali"}""", "yok" to "x"), got.toList())
+            assertEquals(listOf("kapi" to """{"kim":"Ali"}""", "kapi" to "", "yok" to "x"), got.toList())
         } finally {
             server.stop()
         }

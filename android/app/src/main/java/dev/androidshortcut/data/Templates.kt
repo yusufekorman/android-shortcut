@@ -32,5 +32,8 @@ object Templates {
         "notification-forward" to "Bildirim iletici",
         "daily-counter" to "Günlük sayaç",
         "webhook" to "Webhook ile çalıştır",
+        "quick-menu" to "Hızlı menü",
+        "arrive-home" to "Eve varınca (konum)",
+        "share-link" to "Sonra oku (paylaş)",
     )
 }

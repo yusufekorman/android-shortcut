@@ -62,6 +62,7 @@ object Js {
         is Number -> numberToString(v.toDouble())
         is List<*> -> v.joinToString(",") { if (it == null) "" else toStr(it) }
         is Map<*, *> -> "[object Object]"
+        is Closure -> "function ${v.name ?: ""}() { [kod] }"
         else -> v.toString()
     }
 
@@ -79,6 +80,7 @@ object Js {
         is Boolean -> "boolean"
         is Number -> "number"
         is String -> "string"
+        is Closure -> "function"
         else -> "object"
     }
 
@@ -171,6 +173,7 @@ object Js {
         is Iterable<*> -> ArrayList<Any?>().also { l -> v.forEach { l.add(normalize(it)) } }
         is Array<*> -> ArrayList<Any?>().also { l -> v.forEach { l.add(normalize(it)) } }
         is CharSequence -> v.toString()
+        is Closure -> v
         else -> v.toString()
     }
 }
@@ -197,7 +200,7 @@ object Json {
         val nl = if (indent > 0) "\n" else ""
         fun pad(d: Int) = if (indent > 0) " ".repeat(indent * d) else ""
         when (v) {
-            null -> sb.append("null")
+            null, is Closure -> sb.append("null")
             is String -> sb.append(JSONObject.quote(v))
             is Boolean -> sb.append(v)
             is Number -> v.toDouble().let { if (it.isNaN() || it.isInfinite()) sb.append("null") else sb.append(Js.numberToString(it)) }
@@ -214,7 +217,7 @@ object Json {
             is Map<*, *> -> {
                 if (v.isEmpty()) { sb.append("{}"); return }
                 sb.append('{').append(nl)
-                val entries = v.entries.toList()
+                val entries = v.entries.filter { it.value !is Closure } // JSON.stringify skips functions
                 entries.forEachIndexed { i, (k, x) ->
                     sb.append(pad(depth + 1)).append(JSONObject.quote(k.toString())).append(if (indent > 0) ": " else ":")
                     write(sb, x, indent, depth + 1)

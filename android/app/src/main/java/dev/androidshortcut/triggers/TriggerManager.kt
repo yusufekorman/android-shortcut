@@ -28,6 +28,8 @@ import java.util.concurrent.TimeUnit
  *  - device events (battery, charging, wifi, bluetooth, headphones, screen) and `webhook` → ListenerService
  *  - `notification` → NotificationTriggerService (bound by the system once access is granted)
  *  - `boot`      → BootReceiver
+ *  - `location`  → Play services geofences (GeofenceReceiver)
+ *  - `share`     → ShareActivity (share sheet)
  */
 object TriggerManager {
     val LISTENER_TYPES = setOf("battery", "charging", "wifi", "bluetooth", "headphones", "screen", "webhook")
@@ -38,6 +40,9 @@ object TriggerManager {
         val enabled = App.instance.repository.all().filter { it.enabled }
         syncAlarms(ctx, enabled)
         syncIntervals(ctx, enabled)
+        runCatching { Geofences.sync(ctx, enabled) }
+        dev.androidshortcut.widget.ShortcutsWidget.refresh(ctx)
+        dev.androidshortcut.tiles.QuickTiles.refresh(ctx)
         val needsListener = enabled.any { sc -> sc.ir.triggers.any { it.type in LISTENER_TYPES } }
         if (needsListener) {
             try {

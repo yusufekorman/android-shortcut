@@ -17,6 +17,46 @@ data class HttpRequest(
 
 class HttpError(val status: Int, message: String) : Exception(message)
 
+/** Response of the local webhook server. */
+data class HttpReply(
+    val status: Int,
+    val body: String,
+    val contentType: String = "application/json; charset=utf-8",
+    val headers: Map<String, String> = emptyMap(),
+) {
+    companion object {
+        fun json(status: Int, value: Any?) = HttpReply(status, dev.androidshortcut.engine.Json.stringify(value))
+
+        private val RESPONSE_KEYS = setOf("status", "body", "headers")
+
+        /**
+         * Turns a shortcut's `return` value into the HTTP response:
+         *  - null → 200 {"ok":true}; a string → text/plain; other values → JSON
+         *  - `{ status?, body?, headers? }` → full control
+         */
+        fun fromReturn(value: Any?): HttpReply {
+            if (value is Map<*, *> && value.isNotEmpty() && value.keys.all { it in RESPONSE_KEYS } &&
+                (value["status"] == null || value["status"] is Number) && (value["headers"] == null || value["headers"] is Map<*, *>)
+            ) {
+                val status = (value["status"] as? Number)?.toInt()?.takeIf { it in 100..599 } ?: 200
+                val headers = (value["headers"] as? Map<*, *>)?.entries
+                    ?.associate { (k, v) -> k.toString() to dev.androidshortcut.engine.Js.toStr(v) }
+                    ?.filterKeys { it.lowercase() !in setOf("content-length", "connection", "transfer-encoding") }
+                    .orEmpty()
+                val body = value["body"]
+                val base = if (body == null) HttpReply(status, "") else fromReturn(body).copy(status = status)
+                val type = headers.entries.firstOrNull { it.key.equals("content-type", ignoreCase = true) }?.value
+                return base.copy(contentType = type ?: base.contentType, headers = headers.filterKeys { !it.equals("content-type", ignoreCase = true) })
+            }
+            return when (value) {
+                null -> json(200, mapOf("ok" to true))
+                is String -> HttpReply(200, value, "text/plain; charset=utf-8")
+                else -> json(200, value)
+            }
+        }
+    }
+}
+
 object WebhookEvents {
     const val MAX_BODY = 64 * 1024
     private const val MAX_HEADER = 16 * 1024

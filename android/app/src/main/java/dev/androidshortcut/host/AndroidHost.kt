@@ -36,6 +36,10 @@ import dev.androidshortcut.engine.Host
 import dev.androidshortcut.engine.Js
 import dev.androidshortcut.engine.Json
 import dev.androidshortcut.engine.ScriptError
+import dev.androidshortcut.run.PromptRequest
+import dev.androidshortcut.run.Prompts
+import dev.androidshortcut.run.ShortcutRunner
+import dev.androidshortcut.triggers.Geofences.currentLocation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -50,7 +54,12 @@ import kotlin.math.roundToInt
 /**
  * Implements the device actions of the DSL (see `packages/android-shortcut/src/registry.ts`).
  */
-class AndroidHost(private val context: Context, private val shortcutName: String) : Host {
+class AndroidHost(
+    private val context: Context,
+    private val shortcutName: String,
+    /** Nesting level of runShortcut() calls, to stop endless recursion. */
+    private val depth: Int = 0,
+) : Host {
 
     override fun supports(fn: String): Boolean = fn in FUNCTIONS
 
@@ -105,11 +114,50 @@ class AndroidHost(private val context: Context, private val shortcutName: String
             "ringer.set" -> setRinger(str(0))
             "dnd.set" -> setDnd(Js.truthy(args.getOrNull(0)))
             "brightness.set" -> setBrightness(num(0))
+            "chooseFromMenu" -> {
+                val options = (args.getOrNull(1) as? List<*>)?.map { Js.toStr(it) }
+                if (options.isNullOrEmpty()) throw ScriptError("chooseFromMenu(başlık, seçenekler) boş olmayan bir dizi bekler")
+                Prompts.ask(context, PromptRequest(Prompts.newId(), PromptRequest.Kind.MENU, shortcutName, str(0), options = options))
+            }
+            "askForInput" -> opts(1).let { o ->
+                Prompts.ask(
+                    context,
+                    PromptRequest(
+                        Prompts.newId(), PromptRequest.Kind.INPUT, shortcutName, str(0),
+                        default = o["default"]?.let { Js.toStr(it) },
+                        inputType = (o["type"] as? String) ?: "text",
+                        placeholder = o["placeholder"] as? String,
+                    ),
+                )
+            }
+            "confirm" -> Prompts.ask(
+                context,
+                PromptRequest(Prompts.newId(), PromptRequest.Kind.CONFIRM, shortcutName, args.getOrNull(1)?.let { Js.toStr(it) } ?: str(0), message = if (args.size > 1) str(0) else null),
+            )
+            "alert" -> Prompts.ask(
+                context,
+                PromptRequest(Prompts.newId(), PromptRequest.Kind.ALERT, shortcutName, args.getOrNull(1)?.let { Js.toStr(it) } ?: shortcutName, message = str(0)),
+            )
+            "runShortcut" -> runShortcut(str(0), args.getOrNull(1))
+            "location.current" -> currentLocation(context)
             else -> throw ScriptError("'$fn' desteklenmiyor")
         }
     }
 
     private suspend fun <T> main(block: () -> T): T = withContext(Dispatchers.Main) { block() }
+
+    private suspend fun runShortcut(nameOrId: String, input: Any?): Any? {
+        if (depth >= MAX_DEPTH) throw ScriptError("runShortcut en fazla $MAX_DEPTH kez iç içe çağrılabilir")
+        val all = App.instance.repository.all()
+        val target = all.firstOrNull { it.id == nameOrId }
+            ?: all.firstOrNull { it.ir.name == nameOrId }
+            ?: all.firstOrNull { it.ir.name.equals(nameOrId, ignoreCase = true) }
+            ?: throw ScriptError("Kısayol bulunamadı: $nameOrId")
+        val event = mapOf("type" to "manual", "via" to "shortcut", "input" to input, "caller" to shortcutName)
+        val result = ShortcutRunner.runNow(context, target.id, event, depth + 1) ?: throw ScriptError("Kısayol bulunamadı: $nameOrId")
+        if (!result.ok) throw ScriptError("“${target.ir.name}” başarısız: ${result.error}" + if (result.line > 0) " (satır ${result.line})" else "")
+        return result.returnValue
+    }
 
     // ---------------------------------------------------------------------
     // notifications & feedback
@@ -387,7 +435,10 @@ class AndroidHost(private val context: Context, private val shortcutName: String
         @Volatile
         private var torchOn = false
 
+        private const val MAX_DEPTH = 8
+
         val FUNCTIONS = setOf(
+            "chooseFromMenu", "askForInput", "confirm", "alert", "runShortcut", "location.current",
             "notify", "toast", "vibrate", "speak", "openUrl", "openApp", "share", "flashlight",
             "intent.start", "intent.broadcast", "settings.open", "clipboard.get", "clipboard.set",
             "http.get", "http.post", "http.request",

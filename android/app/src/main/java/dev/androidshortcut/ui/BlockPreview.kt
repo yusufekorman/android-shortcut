@@ -74,7 +74,14 @@ private fun Block(s: Stmt, depth: Int) {
             }
         }
         is Stmt.Let -> if (!s.name.startsWith("$")) {
-            ActionBlock(Icons.Rounded.DataObject, Color(0xFFFF9500), "Değişken: ${s.name}", s.value?.let { Pretty.expr(it) } ?: "boş")
+            val v = s.value
+            val action = (v as? Expr.Call)?.let { ACTIONS[it.fn] }
+            when {
+                v is Expr.Fn -> BlockContainer(Icons.Rounded.DataObject, Color(0xFF5856D6), "Fonksiyon: ${s.name}(${v.params.joinToString()})") { Blocks(v.body, depth + 1) }
+                v is Expr.Call && action != null ->
+                    ActionBlock(Icons.Rounded.Bolt, action.second, "${action.first} → ${s.name}", v.args.joinToString("  ·  ") { Pretty.expr(it) })
+                else -> ActionBlock(Icons.Rounded.DataObject, Color(0xFFFF9500), "Değişken: ${s.name}", v?.let { Pretty.expr(it) } ?: "boş")
+            }
         }
         is Stmt.Set -> ActionBlock(Icons.Rounded.DataObject, Color(0xFFFF9500), "Değiştir: ${Pretty.lvalue(s.target)}", "${s.op} ${Pretty.expr(s.value)}")
         is Stmt.If -> {
@@ -143,6 +150,12 @@ private val ACTIONS: Map<String, Pair<String, Color>> = mapOf(
     "speak" to ("Sesli oku" to Color(0xFFAF52DE)),
     "log" to ("Günlüğe yaz" to Color(0xFF8E8E93)),
     "wait" to ("Bekle (ms)" to Color(0xFF8E8E93)),
+    "chooseFromMenu" to ("Menüden seç" to Color(0xFF5AC8FA)),
+    "askForInput" to ("Girdi iste" to Color(0xFF5AC8FA)),
+    "confirm" to ("Onay iste" to Color(0xFF5AC8FA)),
+    "alert" to ("Mesaj kutusu" to Color(0xFF5AC8FA)),
+    "runShortcut" to ("Kısayol çalıştır" to Color(0xFF5856D6)),
+    "location.current" to ("Konumu al" to Color(0xFF007AFF)),
     "openUrl" to ("Bağlantı aç" to Color(0xFF007AFF)),
     "openApp" to ("Uygulama aç" to Color(0xFF007AFF)),
     "share" to ("Paylaş" to Color(0xFF007AFF)),
@@ -190,6 +203,10 @@ object Pretty {
             is Expr.Call -> "${e.fn}(${e.args.joinToString { expr(it, d) }})"
             is Expr.Method -> "${expr(e.obj, d)}${if (e.optional) "?." else "."}${e.name}(${e.args.joinToString { expr(it, d) }})"
             is Expr.Invoke -> "${e.name}(${e.args.joinToString { expr(it, d) }})"
+            is Expr.Fn -> "(${e.params.joinToString()}) => " + (
+                (e.body.singleOrNull() as? Stmt.Return)?.value?.let { expr(it, d) } ?: "{ … }"
+                )
+            is Expr.Apply -> "${expr(e.fn, d)}(${e.args.joinToString { expr(it, d) }})"
         }
     }
 

@@ -293,6 +293,7 @@ function cmdApi() {
   console.log("  on.manual() on.time('07:30', { days }) on.interval(15) on.battery({ below }) on.charging('connected')");
   console.log("  on.wifi('connected', { ssid }) on.bluetooth('connected', { device }) on.headphones('plugged')");
   console.log("  on.screen('unlocked') on.boot() on.notification({ app, contains }) on.webhook('isim')");
+  console.log("  on.location({ lat, lng, radius? }, 'enter' | 'exit') on.share({ types? })");
 }
 
 function cmdRelay(args: Args) {

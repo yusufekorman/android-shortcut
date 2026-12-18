@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">Kısayollar</string>
+    <string name="share_label">Kısayolla çalıştır</string>
+    <string name="widget_description">Seçtiğin kısayolları tek dokunuşla çalıştırır</string>
+    <string name="widget_empty">Henüz kısayol yok</string>
+    <string name="tile_1">Kısayol 1</string>
+    <string name="tile_2">Kısayol 2</string>
+    <string name="tile_3">Kısayol 3</string>
 </resources>

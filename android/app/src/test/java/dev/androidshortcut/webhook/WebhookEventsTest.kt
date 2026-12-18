@@ -72,3 +72,18 @@ class WebhookEventsTest {
         assertEquals("t", m.title)
     }
 }
+
+class HttpReplyTest {
+    @Test
+    fun returnValuesBecomeResponses() {
+        assertEquals(HttpReply(200, """{"ok":true}"""), HttpReply.fromReturn(null))
+        assertEquals(HttpReply(200, "merhaba", "text/plain; charset=utf-8"), HttpReply.fromReturn("merhaba"))
+        assertEquals(HttpReply(200, """{"pil":80}"""), HttpReply.fromReturn(mapOf("pil" to 80.0)))
+        assertEquals(HttpReply(200, "[1,2]"), HttpReply.fromReturn(listOf(1.0, 2.0)))
+        val custom = HttpReply.fromReturn(mapOf("status" to 418.0, "body" to mapOf("a" to 1.0), "headers" to mapOf("X-A" to "b", "Content-Type" to "application/vnd+json")))
+        assertEquals(HttpReply(418, """{"a":1}""", "application/vnd+json", mapOf("X-A" to "b")), custom)
+        assertEquals(HttpReply(204, ""), HttpReply.fromReturn(mapOf("status" to 204.0)))
+        // an object that merely has a "status" key among others is plain JSON
+        assertEquals(HttpReply(200, """{"status":"ok","n":1}"""), HttpReply.fromReturn(linkedMapOf("status" to "ok", "n" to 1.0)))
+    }
+}

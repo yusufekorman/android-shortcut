@@ -92,7 +92,7 @@ fun ListScreen(
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     fun run(sc: StoredShortcut) {
-        val job = ShortcutRunner.launch(context, sc.id, mapOf("type" to "manual"))
+        val job = ShortcutRunner.launch(context, sc.id, mapOf("type" to "manual", "via" to "app"))
         scope.launch {
             job.join()
             val last = repo.runs.value.firstOrNull { it.shortcutId == sc.id }

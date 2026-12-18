@@ -14,8 +14,8 @@ import java.util.concurrent.Executors
 class LocalWebhookServer(
     private val port: Int,
     private val token: String,
-    /** Fires matching shortcuts; returns how many matched. */
-    private val onHook: (hook: String, req: HttpRequest) -> Int,
+    /** Runs the matching shortcuts and builds the response (may block until the run finishes). */
+    private val onHook: (hook: String, req: HttpRequest) -> HttpReply,
 ) {
     private var server: ServerSocket? = null
     private val pool = Executors.newFixedThreadPool(4)
@@ -53,38 +53,34 @@ class LocalWebhookServer(
 
     private fun handle(socket: Socket) = socket.use {
         socket.soTimeout = 10_000
-        val (status, body) = try {
+        val reply = try {
             val req = WebhookEvents.readRequest(socket.getInputStream())
             route(req)
         } catch (e: HttpError) {
-            e.status to """{"ok":false,"error":${quote(e.message)}}"""
+            HttpReply(e.status, """{"ok":false,"error":${quote(e.message)}}""")
         } catch (e: Exception) {
-            400 to """{"ok":false,"error":"istek okunamadı"}"""
+            HttpReply(400, """{"ok":false,"error":"istek okunamadı"}""")
         }
-        val bytes = body.toByteArray()
+        val bytes = reply.body.toByteArray()
         val out = socket.getOutputStream()
+        val extra = reply.headers.entries.joinToString("") { (k, v) -> "${k.filter { it > ' ' && it != ':' }}: ${v.replace(Regex("[\r\n]"), " ")}\r\n" }
         out.write(
-            ("HTTP/1.1 $status ${REASONS[status] ?: "Status"}\r\n" +
-                "Content-Type: application/json; charset=utf-8\r\n" +
+            ("HTTP/1.1 ${reply.status} ${REASONS[reply.status] ?: "Status"}\r\n" +
+                "Content-Type: ${reply.contentType}\r\n" +
                 "Content-Length: ${bytes.size}\r\n" +
-                "Access-Control-Allow-Origin: *\r\n" +
-                "Connection: close\r\n\r\n").toByteArray(),
+                "Access-Control-Allow-Origin: *\r\n" + extra +
+                "Connection: close\r\n\r\n").toByteArray(Charsets.UTF_8),
         )
         out.write(bytes)
         out.flush()
     }
 
-    private fun route(req: HttpRequest): Pair<Int, String> {
-        if (req.method == "OPTIONS") return 204 to ""
+    private fun route(req: HttpRequest): HttpReply {
+        if (req.method == "OPTIONS") return HttpReply(204, "")
         val hook = WebhookEvents.hookFromPath(req.path)
-            ?: return 404 to """{"ok":false,"error":"adres /hook/<isim> olmalı"}"""
-        if (!WebhookEvents.authorized(req, token)) return 401 to """{"ok":false,"error":"token geçersiz"}"""
-        val matched = onHook(hook, req)
-        return if (matched == 0) {
-            404 to """{"ok":false,"error":"'$hook' webhook'unu dinleyen etkin kısayol yok"}"""
-        } else {
-            202 to """{"ok":true,"matched":$matched}"""
-        }
+            ?: return HttpReply(404, """{"ok":false,"error":"adres /hook/<isim> olmalı"}""")
+        if (!WebhookEvents.authorized(req, token)) return HttpReply(401, """{"ok":false,"error":"token geçersiz"}""")
+        return onHook(hook, req)
     }
 
     private fun quote(s: String?) = org.json.JSONObject.quote(s ?: "")
@@ -92,7 +88,7 @@ class LocalWebhookServer(
     companion object {
         private const val TAG = "LocalWebhookServer"
         private val REASONS = mapOf(
-            202 to "Accepted", 204 to "No Content", 400 to "Bad Request", 401 to "Unauthorized", 404 to "Not Found",
+            200 to "OK", 201 to "Created", 202 to "Accepted", 204 to "No Content", 500 to "Internal Server Error", 400 to "Bad Request", 401 to "Unauthorized", 403 to "Forbidden", 404 to "Not Found",
             411 to "Length Required", 413 to "Payload Too Large", 431 to "Request Header Fields Too Large",
         )
     }

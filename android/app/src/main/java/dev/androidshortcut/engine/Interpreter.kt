@@ -26,24 +26,30 @@ class Limits(
 /**
  * Tree-walking interpreter for the shortcut IR.
  */
+class Scope(val parent: Scope?) {
+    val vars = HashMap<String, Any?>()
+
+    fun find(name: String): Scope? {
+        var s: Scope? = this
+        while (s != null) {
+            if (s.vars.containsKey(name)) return s
+            s = s.parent
+        }
+        return null
+    }
+}
+
+/** A function value: arrow function, function expression or (nested/top-level) function declaration. */
+class Closure(val params: List<String>, val body: List<Stmt>, val scope: Scope, val name: String?) {
+    override fun toString() = "function ${name ?: ""}"
+}
+
 class Interpreter(
     private val ir: ShortcutIr,
     private val host: Host,
     private val core: CoreFunctions,
     private val limits: Limits = Limits(),
 ) {
-    private class Scope(val parent: Scope?) {
-        val vars = HashMap<String, Any?>()
-
-        fun find(name: String): Scope? {
-            var s: Scope? = this
-            while (s != null) {
-                if (s.vars.containsKey(name)) return s
-                s = s.parent
-            }
-            return null
-        }
-    }
 
     private enum class Flow { NORMAL, BREAK, CONTINUE, RETURN }
 
@@ -56,6 +62,8 @@ class Interpreter(
     /** Runs the shortcut. [event] is bound to the `run(event)` parameter. Returns the `return` value. */
     suspend fun run(event: Map<String, Any?>): Any? {
         ir.eventVar?.let { global.vars[it] = Js.normalize(event) }
+        // Top-level functions can also be used as values: list.map(helper)
+        for ((name, fn) in ir.functions) global.vars.putIfAbsent(name, Closure(fn.params, fn.body, global, name))
         try {
             execBlock(ir.actions, global)
         } catch (e: ScriptError) {
@@ -247,9 +255,101 @@ class Interpreter(
         is Expr.Method -> {
             val obj = eval(e.obj, scope)
             if (obj == null && e.optional) null
-            else Methods.call(obj, e.name, e.args.map { eval(it, scope) })
+            else {
+                val args = e.args.map { eval(it, scope) }
+                if (obj is MutableList<*> && (e.name in CALLBACK_METHODS || (e.name == "sort" && args.firstOrNull() is Closure))) {
+                    @Suppress("UNCHECKED_CAST")
+                    callbackMethod(obj as MutableList<Any?>, e.name, args)
+                } else {
+                    Methods.call(obj, e.name, args)
+                }
+            }
         }
         is Expr.Invoke -> invoke(e.name, e.args.map { eval(it, scope) })
+        is Expr.Fn -> Closure(e.params, e.body, scope, e.name)
+        is Expr.Apply -> {
+            val fn = eval(e.fn, scope)
+            callValue(fn, e.args.map { eval(it, scope) })
+        }
+    }
+
+    /** Calls a function value with JS semantics for missing (undefined → null) and extra arguments. */
+    suspend fun callValue(fn: Any?, args: List<Any?>): Any? {
+        if (fn !is Closure) throw ScriptError("${Js.typeOf(fn)} bir fonksiyon değil")
+        tick()
+        if (++depth > limits.maxCallDepth) throw ScriptError("Çok derin fonksiyon çağrısı (sonsuz özyineleme?)")
+        val savedLine = currentLine
+        val saved = returnValue
+        try {
+            val scope = Scope(fn.scope)
+            fn.params.forEachIndexed { i, p -> scope.vars[p] = args.getOrNull(i) }
+            returnValue = null
+            val flow = execBlock(fn.body, scope)
+            return if (flow == Flow.RETURN) returnValue else null
+        } finally {
+            returnValue = saved
+            depth--
+            currentLine = savedLine
+        }
+    }
+
+    private suspend fun callbackMethod(list: MutableList<Any?>, name: String, args: List<Any?>): Any? {
+        val fn = args.firstOrNull()
+        if (fn !is Closure) throw ScriptError(".$name() bir fonksiyon bekler, ör. liste.$name((x) => ...)")
+        val items = ArrayList(list) // like JS, iterate over a snapshot
+        suspend fun call(item: Any?, i: Int) = callValue(fn, listOf(item, i.toDouble(), list))
+        return when (name) {
+            "map" -> ArrayList<Any?>(items.size).also { out -> items.forEachIndexed { i, x -> out.add(call(x, i)) } }
+            "filter" -> ArrayList<Any?>().also { out -> items.forEachIndexed { i, x -> if (Js.truthy(call(x, i))) out.add(x) } }
+            "forEach" -> { items.forEachIndexed { i, x -> call(x, i) }; null }
+            "find" -> { items.forEachIndexed { i, x -> if (Js.truthy(call(x, i))) return x }; null }
+            "findIndex" -> { items.forEachIndexed { i, x -> if (Js.truthy(call(x, i))) return i.toDouble() }; -1.0 }
+            "some" -> { items.forEachIndexed { i, x -> if (Js.truthy(call(x, i))) return true }; false }
+            "every" -> { items.forEachIndexed { i, x -> if (!Js.truthy(call(x, i))) return false }; true }
+            "flatMap" -> ArrayList<Any?>().also { out ->
+                items.forEachIndexed { i, x -> when (val r = call(x, i)) { is List<*> -> out.addAll(r); else -> out.add(r) } }
+            }
+            "reduce" -> {
+                var start = 0
+                var acc: Any?
+                if (args.size >= 2) acc = args[1]
+                else {
+                    if (items.isEmpty()) throw ScriptError("Boş dizide başlangıç değeri olmadan reduce yapılamaz")
+                    acc = items[0]
+                    start = 1
+                }
+                for (i in start until items.size) acc = callValue(fn, listOf(acc, items[i], i.toDouble(), list))
+                acc
+            }
+            "sort" -> {
+                val sorted = mergeSort(items) { a, b -> Js.toNumber(callValue(fn, listOf(a, b))).let { if (it.isNaN()) 0.0 else it } }
+                list.clear()
+                list.addAll(sorted)
+                list
+            }
+            else -> throw ScriptError(".$name() desteklenmiyor")
+        }
+    }
+
+    /** Stable sort with a suspending comparator (JS Array.prototype.sort is stable). */
+    private suspend fun mergeSort(items: List<Any?>, cmp: suspend (Any?, Any?) -> Double): List<Any?> {
+        if (items.size <= 1) return items
+        val mid = items.size / 2
+        val left = mergeSort(items.subList(0, mid), cmp)
+        val right = mergeSort(items.subList(mid, items.size), cmp)
+        val out = ArrayList<Any?>(items.size)
+        var i = 0
+        var j = 0
+        while (i < left.size && j < right.size) {
+            if (cmp(left[i], right[j]) <= 0) out.add(left[i++]) else out.add(right[j++])
+        }
+        while (i < left.size) out.add(left[i++])
+        while (j < right.size) out.add(right[j++])
+        return out
+    }
+
+    companion object {
+        val CALLBACK_METHODS = setOf("map", "filter", "forEach", "find", "findIndex", "some", "every", "reduce", "flatMap")
     }
 
     private suspend fun callFunction(fn: String, args: List<Any?>): Any? {

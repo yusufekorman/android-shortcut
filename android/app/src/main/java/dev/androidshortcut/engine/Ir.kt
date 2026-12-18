@@ -41,11 +41,15 @@ data class Trigger(val type: String, val props: Map<String, Any?>) {
         "screen" -> when (str("event")) { "on" -> "Ekran açılınca"; "off" -> "Ekran kapanınca"; else -> "Kilit açılınca" }
         "boot" -> "Telefon açılınca"
         "webhook" -> "Webhook: ${str("hook")}"
+        "location" -> (str("name") ?: "%.4f, %.4f".format(java.util.Locale.ROOT, num("lat") ?: 0.0, num("lng") ?: 0.0)) +
+            (if (str("event") == "exit") " bölgesinden çıkınca" else " bölgesine girince") + " (${num("radius")?.toInt() ?: 150} m)"
+        "share" -> "Paylaşılınca" + (list("types")?.let { t -> " (" + t.joinToString(", ") { SHARE_NAMES[it] ?: it } + ")" } ?: "")
         "notification" -> "Bildirim gelince" + listOfNotNull(str("app"), str("contains")?.let { "“$it”" }).joinToString(" ", prefix = " ").trimEnd()
         else -> type
     }
 
     companion object {
+        val SHARE_NAMES = mapOf("text" to "metin", "url" to "bağlantı", "image" to "resim", "file" to "dosya")
         val DAY_NAMES = mapOf("mon" to "Pzt", "tue" to "Sal", "wed" to "Çar", "thu" to "Per", "fri" to "Cum", "sat" to "Cmt", "sun" to "Paz")
     }
 }
@@ -78,6 +82,8 @@ sealed interface Expr {
     data class Var(val name: String) : Expr
     data class Arr(val items: List<Expr>) : Expr
     data class Obj(val props: List<Pair<String, Expr>>) : Expr
+    data class Fn(val params: List<String>, val body: List<Stmt>, val name: String?) : Expr
+    data class Apply(val fn: Expr, val args: List<Expr>) : Expr
     data class Tpl(val parts: List<Any>) : Expr // String | Expr
     data class Bin(val op: String, val l: Expr, val r: Expr) : Expr
     data class Logic(val op: String, val l: Expr, val r: Expr) : Expr
@@ -192,6 +198,8 @@ object IrParser {
         "call" -> Expr.Call(o.getString("fn"), exprs(o.getJSONArray("args")))
         "method" -> Expr.Method(expr(o.getJSONObject("obj")), o.getString("name"), exprs(o.getJSONArray("args")), o.optBoolean("optional"))
         "invoke" -> Expr.Invoke(o.getString("name"), exprs(o.getJSONArray("args")))
+        "fn" -> Expr.Fn(o.getJSONArray("params").strings(), stmts(o.getJSONArray("body")), o.optStringOrNull("name"))
+        "apply" -> Expr.Apply(expr(o.getJSONObject("fn")), exprs(o.getJSONArray("args")))
         else -> throw IrFormatException("Bilinmeyen ifade türü: $k")
     }
 }
