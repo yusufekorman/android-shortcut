@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  npm-package:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/android-shortcut
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: packages/android-shortcut/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run fixtures
+      - name: Android assets and test fixtures are up to date
+        run: git diff --exit-code -- ../../android/app/src/main/assets ../../android/app/src/test/resources
+
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew testDebugUnitTest lintDebug assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-shortcut-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
