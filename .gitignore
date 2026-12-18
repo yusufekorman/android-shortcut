@@ -1,0 +1,5 @@
+node_modules/
+packages/android-shortcut/dist/
+*.tgz
+.DS_Store
+*.apk

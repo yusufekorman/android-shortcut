@@ -1,0 +1,248 @@
+{
+  "format": "android-shortcut",
+  "version": 1,
+  "name": "Actions",
+  "triggers": [
+    {
+      "type": "battery",
+      "below": 20
+    },
+    {
+      "type": "manual"
+    }
+  ],
+  "actions": [
+    {
+      "k": "block",
+      "body": [
+        {
+          "k": "let",
+          "name": "level",
+          "value": {
+            "k": "call",
+            "fn": "device.batteryLevel",
+            "args": []
+          },
+          "line": 8
+        },
+        {
+          "k": "if",
+          "cond": {
+            "k": "logic",
+            "op": "&&",
+            "l": {
+              "k": "bin",
+              "op": "<",
+              "l": {
+                "k": "var",
+                "name": "level"
+              },
+              "r": {
+                "k": "lit",
+                "v": 20
+              }
+            },
+            "r": {
+              "k": "un",
+              "op": "!",
+              "e": {
+                "k": "call",
+                "fn": "device.isCharging",
+                "args": []
+              }
+            }
+          },
+          "then": [
+            {
+              "k": "expr",
+              "expr": {
+                "k": "call",
+                "fn": "notify",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": "Pil düşük"
+                  },
+                  {
+                    "k": "tpl",
+                    "parts": [
+                      "%",
+                      {
+                        "k": "var",
+                        "name": "level"
+                      }
+                    ]
+                  },
+                  {
+                    "k": "obj",
+                    "props": [
+                      [
+                        "silent",
+                        {
+                          "k": "lit",
+                          "v": true
+                        }
+                      ]
+                    ]
+                  }
+                ]
+              },
+              "line": 10
+            },
+            {
+              "k": "expr",
+              "expr": {
+                "k": "call",
+                "fn": "vibrate",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": 200
+                  }
+                ]
+              },
+              "line": 11
+            }
+          ],
+          "line": 9,
+          "else": [
+            {
+              "k": "expr",
+              "expr": {
+                "k": "call",
+                "fn": "toast",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": "ok"
+                  }
+                ]
+              },
+              "line": 13
+            }
+          ]
+        },
+        {
+          "k": "let",
+          "name": "res",
+          "value": {
+            "k": "call",
+            "fn": "http.get",
+            "args": [
+              {
+                "k": "lit",
+                "v": "https://example.com/api"
+              }
+            ]
+          },
+          "line": 15
+        },
+        {
+          "k": "if",
+          "cond": {
+            "k": "get",
+            "obj": {
+              "k": "var",
+              "name": "res"
+            },
+            "prop": {
+              "k": "lit",
+              "v": "ok"
+            }
+          },
+          "then": [
+            {
+              "k": "expr",
+              "expr": {
+                "k": "call",
+                "fn": "notify",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": "API"
+                  },
+                  {
+                    "k": "get",
+                    "obj": {
+                      "k": "get",
+                      "obj": {
+                        "k": "var",
+                        "name": "res"
+                      },
+                      "prop": {
+                        "k": "lit",
+                        "v": "json"
+                      }
+                    },
+                    "prop": {
+                      "k": "lit",
+                      "v": "message"
+                    }
+                  }
+                ]
+              },
+              "line": 16
+            }
+          ],
+          "line": 16
+        },
+        {
+          "k": "if",
+          "cond": {
+            "k": "bin",
+            "op": "==",
+            "l": {
+              "k": "get",
+              "obj": {
+                "k": "var",
+                "name": "e"
+              },
+              "prop": {
+                "k": "lit",
+                "v": "type"
+              }
+            },
+            "r": {
+              "k": "lit",
+              "v": "battery"
+            }
+          },
+          "then": [
+            {
+              "k": "expr",
+              "expr": {
+                "k": "call",
+                "fn": "toast",
+                "args": [
+                  {
+                    "k": "tpl",
+                    "parts": [
+                      "battery event ",
+                      {
+                        "k": "get",
+                        "obj": {
+                          "k": "var",
+                          "name": "e"
+                        },
+                        "prop": {
+                          "k": "lit",
+                          "v": "level"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "line": 17
+            }
+          ],
+          "line": 17
+        }
+      ]
+    }
+  ],
+  "permissions": [
+    "notifications"
+  ],
+  "eventVar": "e"
+}

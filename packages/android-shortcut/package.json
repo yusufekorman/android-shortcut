@@ -1,0 +1,70 @@
+{
+  "name": "android-shortcut",
+  "version": "0.1.0",
+  "description": "Write Android automations (triggers, conditions, actions) in TypeScript and compile them into shortcuts for the Android Shortcut app — like iOS Shortcuts, but code.",
+  "keywords": [
+    "android",
+    "shortcuts",
+    "automation",
+    "tasker",
+    "typescript",
+    "dsl",
+    "compiler"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yusufekorman/android-shortcut.git",
+    "directory": "packages/android-shortcut"
+  },
+  "homepage": "https://github.com/yusufekorman/android-shortcut#readme",
+  "bugs": "https://github.com/yusufekorman/android-shortcut/issues",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "android-shortcut": "dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./compiler": {
+      "types": "./dist/compiler/index.d.ts",
+      "default": "./dist/compiler/index.js"
+    },
+    "./ir": {
+      "types": "./dist/ir.d.ts",
+      "default": "./dist/ir.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "templates/*.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p templates/tsconfig.json --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build",
+    "fixtures": "node scripts/build.mjs && node scripts/fixtures.mjs"
+  },
+  "dependencies": {
+    "@babel/parser": "^7.28.0",
+    "qrcode-terminal": "^0.12.0"
+  },
+  "devDependencies": {
+    "@babel/types": "^7.28.0",
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

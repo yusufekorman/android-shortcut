@@ -1,0 +1,1884 @@
+{
+  "format": "android-shortcut",
+  "version": 1,
+  "name": "Semantics",
+  "triggers": [
+    {
+      "type": "manual"
+    }
+  ],
+  "actions": [
+    {
+      "k": "let",
+      "name": "BASE",
+      "value": {
+        "k": "lit",
+        "v": 10
+      },
+      "line": 5
+    },
+    {
+      "k": "block",
+      "body": [
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "log",
+            "args": [
+              {
+                "k": "lit",
+                "v": "event"
+              },
+              {
+                "k": "get",
+                "obj": {
+                  "k": "var",
+                  "name": "event"
+                },
+                "prop": {
+                  "k": "lit",
+                  "v": "type"
+                }
+              }
+            ]
+          },
+          "line": 19
+        },
+        {
+          "k": "let",
+          "name": "total",
+          "value": {
+            "k": "lit",
+            "v": 0
+          },
+          "line": 21
+        },
+        {
+          "k": "for",
+          "init": [
+            {
+              "k": "let",
+              "name": "i",
+              "value": {
+                "k": "lit",
+                "v": 1
+              },
+              "line": 22
+            }
+          ],
+          "cond": {
+            "k": "bin",
+            "op": "<=",
+            "l": {
+              "k": "var",
+              "name": "i"
+            },
+            "r": {
+              "k": "lit",
+              "v": 5
+            }
+          },
+          "update": [
+            {
+              "k": "set",
+              "target": {
+                "k": "var",
+                "name": "i"
+              },
+              "op": "+=",
+              "value": {
+                "k": "lit",
+                "v": 1
+              },
+              "line": 22
+            }
+          ],
+          "body": [
+            {
+              "k": "set",
+              "target": {
+                "k": "var",
+                "name": "total"
+              },
+              "op": "+=",
+              "value": {
+                "k": "var",
+                "name": "i"
+              },
+              "line": 22
+            }
+          ],
+          "line": 22
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "log",
+            "args": [
+              {
+                "k": "lit",
+                "v": "sum"
+              },
+              {
+                "k": "var",
+                "name": "total"
+              },
+              {
+                "k": "bin",
+                "op": "*",
+                "l": {
+                  "k": "var",
+                  "name": "BASE"
+                },
+                "r": {
+                  "k": "lit",
+                  "v": 2
+                }
+              },
+              {
+                "k": "bin",
+                "op": "%",
+                "l": {
+                  "k": "lit",
+                  "v": 7
+                },
+                "r": {
+                  "k": "lit",
+                  "v": 3
+                }
+              },
+              {
+                "k": "bin",
+                "op": "**",
+                "l": {
+                  "k": "lit",
+                  "v": 2
+                },
+                "r": {
+                  "k": "lit",
+                  "v": 10
+                }
+              },
+              {
+                "k": "bin",
+                "op": "/",
+                "l": {
+                  "k": "lit",
+                  "v": 1
+                },
+                "r": {
+                  "k": "lit",
+                  "v": 4
+                }
+              }
+            ]
+          },
+          "line": 23
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "log",
+            "args": [
+              {
+                "k": "lit",
+                "v": "concat"
+              },
+              {
+                "k": "bin",
+                "op": "+",
+                "l": {
+                  "k": "bin",
+                  "op": "+",
+                  "l": {
+                    "k": "lit",
+                    "v": "a"
+                  },
+                  "r": {
+                    "k": "lit",
+                    "v": 1
+                  }
+                },
+                "r": {
+                  "k": "lit",
+                  "v": 2
+                }
+              },
+              {
+                "k": "bin",
+                "op": "+",
+                "l": {
+                  "k": "bin",
+                  "op": "+",
+                  "l": {
+                    "k": "lit",
+                    "v": 1
+                  },
+                  "r": {
+                    "k": "lit",
+                    "v": 2
+                  }
+                },
+                "r": {
+                  "k": "lit",
+                  "v": "a"
+                }
+              },
+              {
+                "k": "tpl",
+                "parts": [
+                  "t=",
+                  {
+                    "k": "var",
+                    "name": "total"
+                  }
+                ]
+              }
+            ]
+          },
+          "line": 24
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "log",
+            "args": [
+              {
+                "k": "lit",
+                "v": "cmp"
+              },
+              {
+                "k": "bin",
+                "op": "<",
+                "l": {
+                  "k": "lit",
+                  "v": 3
+                },
+                "r": {
+                  "k": "lit",
+                  "v": 10
+                }
+              },
+              {
+                "k": "bin",
+                "op": "<",
+                "l": {
+                  "k": "lit",
+                  "v": "3"
+                },
+                "r": {
+                  "k": "lit",
+                  "v": "10"
+                }
+              },
+              {
+                "k": "bin",
+                "op": "==",
+                "l": {
+                  "k": "var",
+                  "name": "total"
+                },
+                "r": {
+                  "k": "lit",
+                  "v": 15
+                }
+              },
+              {
+                "k": "bin",
+                "op": "!=",
+                "l": {
+                  "k": "var",
+                  "name": "total"
+                },
+                "r": {
+                  "k": "lit",
+                  "v": 15
+                }
+              },
+              {
+                "k": "logic",
+                "op": "??",
+                "l": {
+                  "k": "lit",
+                  "v": null
+                },
+                "r": {
+                  "k": "lit",
+                  "v": "def"
+                }
+              },
+              {
+                "k": "logic",
+                "op": "||",
+                "l": {
+                  "k": "lit",
+                  "v": 0
+                },
+                "r": {
+                  "k": "lit",
+                  "v": "or"
+                }
+              },
+              {
+                "k": "logic",
+                "op": "??",
+                "l": {
+                  "k": "lit",
+                  "v": 0
+                },
+                "r": {
+                  "k": "lit",
+                  "v": "nn"
+                }
+              }
+            ]
+          },
+          "line": 25
+        },
+        {
+          "k": "let",
+          "name": "list",
+          "value": {
+            "k": "arr",
+            "items": [
+              {
+                "k": "lit",
+                "v": 3
+              },
+              {
+                "k": "lit",
+                "v": 1
+              },
+              {
+                "k": "lit",
+                "v": 2
+              }
+            ]
+          },
+          "line": 27
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "method",
+            "obj": {
+              "k": "var",
+              "name": "list"
+            },
+            "name": "push",
+            "args": [
+              {
+                "k": "lit",
+                "v": 5
+              }
+            ]
+          },
+          "line": 28
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "method",
+            "obj": {
+              "k": "var",
+              "name": "list"
+            },
+            "name": "sort",
+            "args": []
+          },
+          "line": 29
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "log",
+            "args": [
+              {
+                "k": "lit",
+                "v": "list"
+              },
+              {
+                "k": "method",
+                "obj": {
+                  "k": "var",
+                  "name": "list"
+                },
+                "name": "join",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": "-"
+                  }
+                ]
+              },
+              {
+                "k": "get",
+                "obj": {
+                  "k": "var",
+                  "name": "list"
+                },
+                "prop": {
+                  "k": "lit",
+                  "v": "length"
+                }
+              },
+              {
+                "k": "method",
+                "obj": {
+                  "k": "var",
+                  "name": "list"
+                },
+                "name": "includes",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": 5
+                  }
+                ]
+              },
+              {
+                "k": "method",
+                "obj": {
+                  "k": "var",
+                  "name": "list"
+                },
+                "name": "indexOf",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": 2
+                  }
+                ]
+              },
+              {
+                "k": "method",
+                "obj": {
+                  "k": "method",
+                  "obj": {
+                    "k": "var",
+                    "name": "list"
+                  },
+                  "name": "slice",
+                  "args": [
+                    {
+                      "k": "un",
+                      "op": "-",
+                      "e": {
+                        "k": "lit",
+                        "v": 2
+                      }
+                    }
+                  ]
+                },
+                "name": "join",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": ","
+                  }
+                ]
+              }
+            ]
+          },
+          "line": 30
+        },
+        {
+          "k": "let",
+          "name": "obj",
+          "value": {
+            "k": "obj",
+            "props": [
+              [
+                "a",
+                {
+                  "k": "lit",
+                  "v": 1
+                }
+              ],
+              [
+                "nested",
+                {
+                  "k": "obj",
+                  "props": [
+                    [
+                      "b",
+                      {
+                        "k": "arr",
+                        "items": [
+                          {
+                            "k": "lit",
+                            "v": 1
+                          },
+                          {
+                            "k": "lit",
+                            "v": 2
+                          },
+                          {
+                            "k": "lit",
+                            "v": 3
+                          }
+                        ]
+                      }
+                    ]
+                  ]
+                }
+              ]
+            ]
+          },
+          "line": 31
+        },
+        {
+          "k": "set",
+          "target": {
+            "k": "get",
+            "obj": {
+              "k": "var",
+              "name": "obj"
+            },
+            "prop": {
+              "k": "lit",
+              "v": "c"
+            }
+          },
+          "op": "=",
+          "value": {
+            "k": "lit",
+            "v": "x"
+          },
+          "line": 32
+        },
+        {
+          "k": "set",
+          "target": {
+            "k": "get",
+            "obj": {
+              "k": "get",
+              "obj": {
+                "k": "get",
+                "obj": {
+                  "k": "var",
+                  "name": "obj"
+                },
+                "prop": {
+                  "k": "lit",
+                  "v": "nested"
+                }
+              },
+              "prop": {
+                "k": "lit",
+                "v": "b"
+              }
+            },
+            "prop": {
+              "k": "lit",
+              "v": 3
+            }
+          },
+          "op": "=",
+          "value": {
+            "k": "lit",
+            "v": 4
+          },
+          "line": 33
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "log",
+            "args": [
+              {
+                "k": "lit",
+                "v": "obj"
+              },
+              {
+                "k": "call",
+                "fn": "JSON.stringify",
+                "args": [
+                  {
+                    "k": "var",
+                    "name": "obj"
+                  }
+                ]
+              },
+              {
+                "k": "method",
+                "obj": {
+                  "k": "call",
+                  "fn": "Object.keys",
+                  "args": [
+                    {
+                      "k": "var",
+                      "name": "obj"
+                    }
+                  ]
+                },
+                "name": "join",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": ","
+                  }
+                ]
+              },
+              {
+                "k": "logic",
+                "op": "??",
+                "l": {
+                  "k": "get",
+                  "obj": {
+                    "k": "get",
+                    "obj": {
+                      "k": "var",
+                      "name": "obj"
+                    },
+                    "prop": {
+                      "k": "lit",
+                      "v": "missing"
+                    }
+                  },
+                  "prop": {
+                    "k": "lit",
+                    "v": "deep"
+                  },
+                  "optional": true
+                },
+                "r": {
+                  "k": "lit",
+                  "v": "none"
+                }
+              }
+            ]
+          },
+          "line": 34
+        },
+        {
+          "k": "let",
+          "name": "n",
+          "value": {
+            "k": "lit",
+            "v": 0
+          },
+          "line": 36
+        },
+        {
+          "k": "while",
+          "cond": {
+            "k": "lit",
+            "v": true
+          },
+          "body": [
+            {
+              "k": "set",
+              "target": {
+                "k": "var",
+                "name": "n"
+              },
+              "op": "+=",
+              "value": {
+                "k": "lit",
+                "v": 1
+              },
+              "line": 38
+            },
+            {
+              "k": "if",
+              "cond": {
+                "k": "bin",
+                "op": "==",
+                "l": {
+                  "k": "bin",
+                  "op": "%",
+                  "l": {
+                    "k": "var",
+                    "name": "n"
+                  },
+                  "r": {
+                    "k": "lit",
+                    "v": 2
+                  }
+                },
+                "r": {
+                  "k": "lit",
+                  "v": 0
+                }
+              },
+              "then": [
+                {
+                  "k": "continue",
+                  "line": 39
+                }
+              ],
+              "line": 39
+            },
+            {
+              "k": "if",
+              "cond": {
+                "k": "bin",
+                "op": ">",
+                "l": {
+                  "k": "var",
+                  "name": "n"
+                },
+                "r": {
+                  "k": "lit",
+                  "v": 7
+                }
+              },
+              "then": [
+                {
+                  "k": "break",
+                  "line": 40
+                }
+              ],
+              "line": 40
+            }
+          ],
+          "line": 37
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "log",
+            "args": [
+              {
+                "k": "lit",
+                "v": "while"
+              },
+              {
+                "k": "var",
+                "name": "n"
+              }
+            ]
+          },
+          "line": 42
+        },
+        {
+          "k": "let",
+          "name": "words",
+          "value": {
+            "k": "arr",
+            "items": []
+          },
+          "line": 43
+        },
+        {
+          "k": "forOf",
+          "name": "w",
+          "iter": {
+            "k": "method",
+            "obj": {
+              "k": "lit",
+              "v": "Merhaba Dünya Kısayol"
+            },
+            "name": "split",
+            "args": [
+              {
+                "k": "lit",
+                "v": " "
+              }
+            ]
+          },
+          "body": [
+            {
+              "k": "if",
+              "cond": {
+                "k": "method",
+                "obj": {
+                  "k": "var",
+                  "name": "w"
+                },
+                "name": "startsWith",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": "D"
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "k": "continue",
+                  "line": 45
+                }
+              ],
+              "line": 45
+            },
+            {
+              "k": "expr",
+              "expr": {
+                "k": "method",
+                "obj": {
+                  "k": "var",
+                  "name": "words"
+                },
+                "name": "push",
+                "args": [
+                  {
+                    "k": "method",
+                    "obj": {
+                      "k": "var",
+                      "name": "w"
+                    },
+                    "name": "toUpperCase",
+                    "args": []
+                  }
+                ]
+              },
+              "line": 46
+            }
+          ],
+          "line": 44
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "log",
+            "args": [
+              {
+                "k": "lit",
+                "v": "forOf"
+              },
+              {
+                "k": "method",
+                "obj": {
+                  "k": "var",
+                  "name": "words"
+                },
+                "name": "join",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": "|"
+                  }
+                ]
+              }
+            ]
+          },
+          "line": 48
+        },
+        {
+          "k": "let",
+          "name": "d",
+          "value": {
+            "k": "lit",
+            "v": 3
+          },
+          "line": 49
+        },
+        {
+          "k": "while",
+          "cond": {
+            "k": "bin",
+            "op": ">",
+            "l": {
+              "k": "var",
+              "name": "d"
+            },
+            "r": {
+              "k": "lit",
+              "v": 0
+            }
+          },
+          "body": [
+            {
+              "k": "set",
+              "target": {
+                "k": "var",
+                "name": "d"
+              },
+              "op": "-=",
+              "value": {
+                "k": "lit",
+                "v": 1
+              },
+              "line": 50
+            }
+          ],
+          "doWhile": true,
+          "line": 50
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "log",
+            "args": [
+              {
+                "k": "lit",
+                "v": "doWhile"
+              },
+              {
+                "k": "var",
+                "name": "d"
+              }
+            ]
+          },
+          "line": 51
+        },
+        {
+          "k": "forOf",
+          "name": "day",
+          "iter": {
+            "k": "arr",
+            "items": [
+              {
+                "k": "lit",
+                "v": "sat"
+              },
+              {
+                "k": "lit",
+                "v": "mon"
+              },
+              {
+                "k": "lit",
+                "v": "xyz"
+              }
+            ]
+          },
+          "body": [
+            {
+              "k": "let",
+              "name": "$t0",
+              "value": {
+                "k": "var",
+                "name": "day"
+              },
+              "line": 54
+            },
+            {
+              "k": "block",
+              "body": [
+                {
+                  "k": "if",
+                  "cond": {
+                    "k": "logic",
+                    "op": "||",
+                    "l": {
+                      "k": "bin",
+                      "op": "==",
+                      "l": {
+                        "k": "var",
+                        "name": "$t0"
+                      },
+                      "r": {
+                        "k": "lit",
+                        "v": "sat"
+                      }
+                    },
+                    "r": {
+                      "k": "bin",
+                      "op": "==",
+                      "l": {
+                        "k": "var",
+                        "name": "$t0"
+                      },
+                      "r": {
+                        "k": "lit",
+                        "v": "sun"
+                      }
+                    }
+                  },
+                  "then": [
+                    {
+                      "k": "expr",
+                      "expr": {
+                        "k": "call",
+                        "fn": "log",
+                        "args": [
+                          {
+                            "k": "lit",
+                            "v": "switch"
+                          },
+                          {
+                            "k": "var",
+                            "name": "day"
+                          },
+                          {
+                            "k": "lit",
+                            "v": "weekend"
+                          }
+                        ]
+                      },
+                      "line": 57
+                    }
+                  ],
+                  "line": 54,
+                  "else": [
+                    {
+                      "k": "if",
+                      "cond": {
+                        "k": "bin",
+                        "op": "==",
+                        "l": {
+                          "k": "var",
+                          "name": "$t0"
+                        },
+                        "r": {
+                          "k": "lit",
+                          "v": "mon"
+                        }
+                      },
+                      "then": [
+                        {
+                          "k": "expr",
+                          "expr": {
+                            "k": "call",
+                            "fn": "log",
+                            "args": [
+                              {
+                                "k": "lit",
+                                "v": "switch"
+                              },
+                              {
+                                "k": "var",
+                                "name": "day"
+                              },
+                              {
+                                "k": "lit",
+                                "v": "weekday"
+                              }
+                            ]
+                          },
+                          "line": 60
+                        }
+                      ],
+                      "line": 54,
+                      "else": [
+                        {
+                          "k": "expr",
+                          "expr": {
+                            "k": "call",
+                            "fn": "log",
+                            "args": [
+                              {
+                                "k": "lit",
+                                "v": "switch"
+                              },
+                              {
+                                "k": "var",
+                                "name": "day"
+                              },
+                              {
+                                "k": "lit",
+                                "v": "unknown"
+                              }
+                            ]
+                          },
+                          "line": 63
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "line": 54
+            }
+          ],
+          "line": 53
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "log",
+            "args": [
+              {
+                "k": "lit",
+                "v": "fib"
+              },
+              {
+                "k": "invoke",
+                "name": "fib",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": 15
+                  }
+                ]
+              },
+              {
+                "k": "invoke",
+                "name": "describe",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": 42
+                  }
+                ]
+              },
+              {
+                "k": "invoke",
+                "name": "describe",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": true
+                  }
+                ]
+              },
+              {
+                "k": "invoke",
+                "name": "describe",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": null
+                  }
+                ]
+              }
+            ]
+          },
+          "line": 67
+        },
+        {
+          "k": "let",
+          "name": "$t1",
+          "value": {
+            "k": "var",
+            "name": "obj"
+          },
+          "line": 69
+        },
+        {
+          "k": "let",
+          "name": "a",
+          "value": {
+            "k": "get",
+            "obj": {
+              "k": "var",
+              "name": "$t1"
+            },
+            "prop": {
+              "k": "lit",
+              "v": "a"
+            }
+          },
+          "line": 69
+        },
+        {
+          "k": "let",
+          "name": "$t2",
+          "value": {
+            "k": "get",
+            "obj": {
+              "k": "var",
+              "name": "$t1"
+            },
+            "prop": {
+              "k": "lit",
+              "v": "nested"
+            }
+          },
+          "line": 69
+        },
+        {
+          "k": "let",
+          "name": "b",
+          "value": {
+            "k": "get",
+            "obj": {
+              "k": "var",
+              "name": "$t2"
+            },
+            "prop": {
+              "k": "lit",
+              "v": "b"
+            }
+          },
+          "line": 69
+        },
+        {
+          "k": "let",
+          "name": "$t3",
+          "value": {
+            "k": "var",
+            "name": "b"
+          },
+          "line": 70
+        },
+        {
+          "k": "let",
+          "name": "first",
+          "value": {
+            "k": "get",
+            "obj": {
+              "k": "var",
+              "name": "$t3"
+            },
+            "prop": {
+              "k": "lit",
+              "v": 0
+            }
+          },
+          "line": 70
+        },
+        {
+          "k": "let",
+          "name": "third",
+          "value": {
+            "k": "logic",
+            "op": "??",
+            "l": {
+              "k": "get",
+              "obj": {
+                "k": "var",
+                "name": "$t3"
+              },
+              "prop": {
+                "k": "lit",
+                "v": 2
+              }
+            },
+            "r": {
+              "k": "lit",
+              "v": 99
+            }
+          },
+          "line": 70
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "log",
+            "args": [
+              {
+                "k": "lit",
+                "v": "destructure"
+              },
+              {
+                "k": "var",
+                "name": "a"
+              },
+              {
+                "k": "get",
+                "obj": {
+                  "k": "var",
+                  "name": "b"
+                },
+                "prop": {
+                  "k": "lit",
+                  "v": "length"
+                }
+              },
+              {
+                "k": "var",
+                "name": "first"
+              },
+              {
+                "k": "var",
+                "name": "third"
+              }
+            ]
+          },
+          "line": 71
+        },
+        {
+          "k": "try",
+          "body": [
+            {
+              "k": "expr",
+              "expr": {
+                "k": "call",
+                "fn": "log",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": "try"
+                  }
+                ]
+              },
+              "line": 74
+            },
+            {
+              "k": "throw",
+              "value": {
+                "k": "obj",
+                "props": [
+                  [
+                    "code",
+                    {
+                      "k": "lit",
+                      "v": 7
+                    }
+                  ]
+                ]
+              },
+              "line": 75
+            }
+          ],
+          "handler": [
+            {
+              "k": "expr",
+              "expr": {
+                "k": "call",
+                "fn": "log",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": "catch"
+                  },
+                  {
+                    "k": "get",
+                    "obj": {
+                      "k": "var",
+                      "name": "e"
+                    },
+                    "prop": {
+                      "k": "lit",
+                      "v": "code"
+                    }
+                  }
+                ]
+              },
+              "line": 77
+            }
+          ],
+          "line": 73,
+          "catchVar": "e",
+          "finally": [
+            {
+              "k": "expr",
+              "expr": {
+                "k": "call",
+                "fn": "log",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": "finally"
+                  }
+                ]
+              },
+              "line": 79
+            }
+          ]
+        },
+        {
+          "k": "try",
+          "body": [
+            {
+              "k": "let",
+              "name": "x",
+              "value": {
+                "k": "lit",
+                "v": null
+              },
+              "line": 82
+            },
+            {
+              "k": "expr",
+              "expr": {
+                "k": "call",
+                "fn": "log",
+                "args": [
+                  {
+                    "k": "get",
+                    "obj": {
+                      "k": "var",
+                      "name": "x"
+                    },
+                    "prop": {
+                      "k": "lit",
+                      "v": "prop"
+                    }
+                  }
+                ]
+              },
+              "line": 83
+            }
+          ],
+          "handler": [
+            {
+              "k": "expr",
+              "expr": {
+                "k": "call",
+                "fn": "log",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": "runtime error caught"
+                  },
+                  {
+                    "k": "un",
+                    "op": "typeof",
+                    "e": {
+                      "k": "get",
+                      "obj": {
+                        "k": "var",
+                        "name": "e"
+                      },
+                      "prop": {
+                        "k": "lit",
+                        "v": "message"
+                      }
+                    }
+                  }
+                ]
+              },
+              "line": 85
+            }
+          ],
+          "line": 81,
+          "catchVar": "e"
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "log",
+            "args": [
+              {
+                "k": "lit",
+                "v": "num"
+              },
+              {
+                "k": "call",
+                "fn": "Math.round",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": 2.5
+                  }
+                ]
+              },
+              {
+                "k": "call",
+                "fn": "Math.round",
+                "args": [
+                  {
+                    "k": "un",
+                    "op": "-",
+                    "e": {
+                      "k": "lit",
+                      "v": 2.5
+                    }
+                  }
+                ]
+              },
+              {
+                "k": "call",
+                "fn": "Math.max",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": 1
+                  },
+                  {
+                    "k": "lit",
+                    "v": 9
+                  },
+                  {
+                    "k": "lit",
+                    "v": 3
+                  }
+                ]
+              },
+              {
+                "k": "method",
+                "obj": {
+                  "k": "lit",
+                  "v": 3.14159
+                },
+                "name": "toFixed",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": 2
+                  }
+                ]
+              },
+              {
+                "k": "call",
+                "fn": "parseInt",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": "42px"
+                  }
+                ]
+              },
+              {
+                "k": "call",
+                "fn": "Number",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": "x"
+                  }
+                ]
+              },
+              {
+                "k": "bin",
+                "op": "+",
+                "l": {
+                  "k": "lit",
+                  "v": 0.1
+                },
+                "r": {
+                  "k": "lit",
+                  "v": 0.2
+                }
+              }
+            ]
+          },
+          "line": 88
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "log",
+            "args": [
+              {
+                "k": "lit",
+                "v": "str"
+              },
+              {
+                "k": "method",
+                "obj": {
+                  "k": "method",
+                  "obj": {
+                    "k": "lit",
+                    "v": "  pad "
+                  },
+                  "name": "trim",
+                  "args": []
+                },
+                "name": "padStart",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": 5
+                  },
+                  {
+                    "k": "lit",
+                    "v": "*"
+                  }
+                ]
+              },
+              {
+                "k": "method",
+                "obj": {
+                  "k": "lit",
+                  "v": "a,b,c"
+                },
+                "name": "replaceAll",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": ","
+                  },
+                  {
+                    "k": "lit",
+                    "v": ";"
+                  }
+                ]
+              },
+              {
+                "k": "method",
+                "obj": {
+                  "k": "lit",
+                  "v": "abc"
+                },
+                "name": "at",
+                "args": [
+                  {
+                    "k": "un",
+                    "op": "-",
+                    "e": {
+                      "k": "lit",
+                      "v": 1
+                    }
+                  }
+                ]
+              },
+              {
+                "k": "method",
+                "obj": {
+                  "k": "lit",
+                  "v": "x"
+                },
+                "name": "repeat",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": 3
+                  }
+                ]
+              }
+            ]
+          },
+          "line": 89
+        },
+        {
+          "k": "let",
+          "name": "level",
+          "value": {
+            "k": "lit",
+            "v": 15
+          },
+          "line": 91
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "log",
+            "args": [
+              {
+                "k": "lit",
+                "v": "ternary"
+              },
+              {
+                "k": "cond",
+                "c": {
+                  "k": "bin",
+                  "op": "<",
+                  "l": {
+                    "k": "var",
+                    "name": "level"
+                  },
+                  "r": {
+                    "k": "lit",
+                    "v": 20
+                  }
+                },
+                "t": {
+                  "k": "lit",
+                  "v": "low"
+                },
+                "f": {
+                  "k": "lit",
+                  "v": "ok"
+                }
+              },
+              {
+                "k": "un",
+                "op": "!",
+                "e": {
+                  "k": "var",
+                  "name": "level"
+                }
+              },
+              {
+                "k": "un",
+                "op": "-",
+                "e": {
+                  "k": "var",
+                  "name": "level"
+                }
+              }
+            ]
+          },
+          "line": 92
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "storage.set",
+            "args": [
+              {
+                "k": "lit",
+                "v": "counter"
+              },
+              {
+                "k": "bin",
+                "op": "+",
+                "l": {
+                  "k": "call",
+                  "fn": "storage.get",
+                  "args": [
+                    {
+                      "k": "lit",
+                      "v": "counter"
+                    },
+                    {
+                      "k": "lit",
+                      "v": 0
+                    }
+                  ]
+                },
+                "r": {
+                  "k": "lit",
+                  "v": 1
+                }
+              }
+            ]
+          },
+          "line": 94
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "log",
+            "args": [
+              {
+                "k": "lit",
+                "v": "storage"
+              },
+              {
+                "k": "call",
+                "fn": "storage.get",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": "counter"
+                  }
+                ]
+              },
+              {
+                "k": "call",
+                "fn": "storage.get",
+                "args": [
+                  {
+                    "k": "lit",
+                    "v": "missing"
+                  },
+                  {
+                    "k": "lit",
+                    "v": "fallback"
+                  }
+                ]
+              }
+            ]
+          },
+          "line": 95
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "v": "done"
+          },
+          "line": 96
+        }
+      ]
+    }
+  ],
+  "permissions": [],
+  "eventVar": "event",
+  "functions": {
+    "fib": {
+      "params": [
+        "n"
+      ],
+      "body": [
+        {
+          "k": "if",
+          "cond": {
+            "k": "bin",
+            "op": "<",
+            "l": {
+              "k": "var",
+              "name": "n"
+            },
+            "r": {
+              "k": "lit",
+              "v": 2
+            }
+          },
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "var",
+                "name": "n"
+              },
+              "line": 8
+            }
+          ],
+          "line": 8
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "bin",
+            "op": "+",
+            "l": {
+              "k": "invoke",
+              "name": "fib",
+              "args": [
+                {
+                  "k": "bin",
+                  "op": "-",
+                  "l": {
+                    "k": "var",
+                    "name": "n"
+                  },
+                  "r": {
+                    "k": "lit",
+                    "v": 1
+                  }
+                }
+              ]
+            },
+            "r": {
+              "k": "invoke",
+              "name": "fib",
+              "args": [
+                {
+                  "k": "bin",
+                  "op": "-",
+                  "l": {
+                    "k": "var",
+                    "name": "n"
+                  },
+                  "r": {
+                    "k": "lit",
+                    "v": 2
+                  }
+                }
+              ]
+            }
+          },
+          "line": 9
+        }
+      ]
+    },
+    "describe": {
+      "params": [
+        "x"
+      ],
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "tpl",
+            "parts": [
+              {
+                "k": "un",
+                "op": "typeof",
+                "e": {
+                  "k": "var",
+                  "name": "x"
+                }
+              },
+              ":",
+              {
+                "k": "call",
+                "fn": "String",
+                "args": [
+                  {
+                    "k": "var",
+                    "name": "x"
+                  }
+                ]
+              }
+            ]
+          },
+          "line": 13
+        }
+      ]
+    }
+  }
+}
