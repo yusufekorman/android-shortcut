@@ -85,6 +85,14 @@ export const FUNCTIONS: Record<string, FnSpec> = {
   "storage.set": { args: [2, 2], doc: "Kalıcı değer yazar (kısayollar arası paylaşılır)" },
   "storage.remove": { args: [1, 1], doc: "Kalıcı değeri siler" },
 
+  // ---- environment variables (defined in the app's settings) ---------------
+  "env.get": { args: [1, 1], doc: "Uygulama ayarlarındaki ortam değişkenini okur: env.get('AD') → metin veya null. Ad sabit bir metin olmalı." },
+
+  // ---- AI (any OpenAI-compatible API: OpenRouter, OpenAI, Ollama, LM Studio…) --
+  "ai.run": { args: [1, 1], doc: "Modele görev verir, araç kullanabilir: await ai.run({ prompt, system?, model?, tools?: ['notify', …, özelAraç], maxSteps?, json? }) → yanıt metni (json: true ise nesne)" },
+  "ai.tool": { args: [1, 1], doc: "Özel aracı tip denetimiyle tanımlar (yalnızca derleme zamanında): ai.tool({ name, description, parameters, run })" },
+  "ai.ask": { args: [1, 2], doc: "Modele tek soru sorar: await ai.ask(soru, { system?, model?, json? }) → yanıt metni" },
+
   // ---- date / time ---------------------------------------------------------
   "date.now": { args: [0, 0], doc: "Epoch milisaniye" },
   "date.format": { args: [1, 2], doc: "date.format('HH:mm', ms?) — java DateTimeFormatter kalıbı" },
@@ -147,5 +155,73 @@ export const NAMESPACES = new Set(
 
 export const TRIGGER_NAMES = [
   "manual", "time", "interval", "battery", "charging", "wifi",
-  "bluetooth", "headphones", "screen", "boot", "notification", "webhook", "location", "share",
+  "bluetooth", "headphones", "screen", "boot", "notification", "webhook", "location", "share", "cron",
 ] as const;
+
+// ---------------------------------------------------------------------------
+// AI tools: built-in actions a script may hand to the model with
+// `ai.run({ tools: ["notify", "device.batteryLevel"] })`. The user can switch each
+// one off per shortcut in the app. Descriptions are written for the model.
+// ---------------------------------------------------------------------------
+
+export type AiParamType = "string" | "number" | "boolean" | "object" | "array";
+
+export interface AiParam {
+  name: string;
+  type: AiParamType;
+  description: string;
+  optional?: boolean;
+  enum?: string[];
+}
+
+export interface AiToolSpec {
+  description: string;
+  params: AiParam[];
+}
+
+const p = (name: string, type: AiParamType, description: string, extra: Partial<AiParam> = {}): AiParam => ({ name, type, description, ...extra });
+
+export const AI_TOOLS: Record<string, AiToolSpec> = {
+  notify: { description: "Show a notification on the user's phone.", params: [p("title", "string", "Notification title"), p("text", "string", "Body text", { optional: true })] },
+  toast: { description: "Show a short message on the screen.", params: [p("text", "string", "Message")] },
+  vibrate: { description: "Vibrate the phone.", params: [p("ms", "number", "Duration in milliseconds (default 300)", { optional: true })] },
+  speak: { description: "Read text aloud with text-to-speech.", params: [p("text", "string", "Text to speak")] },
+  openUrl: { description: "Open a web page or deep link on the phone.", params: [p("url", "string", "URL to open")] },
+  openApp: { description: "Open an installed app by its Android package name.", params: [p("packageName", "string", "e.g. com.spotify.music")] },
+  flashlight: { description: "Turn the flashlight on or off.", params: [p("on", "boolean", "true = on, false = off")] },
+  "clipboard.get": { description: "Read the text currently on the clipboard.", params: [] },
+  "clipboard.set": { description: "Copy text to the clipboard.", params: [p("text", "string", "Text to copy")] },
+  "http.get": { description: "HTTP GET a URL. Returns { status, ok, body, json }.", params: [p("url", "string", "URL")] },
+  "http.post": { description: "HTTP POST a JSON body to a URL. Returns { status, ok, body, json }.", params: [p("url", "string", "URL"), p("body", "object", "JSON body")] },
+  "device.batteryLevel": { description: "Battery level in percent.", params: [] },
+  "device.isCharging": { description: "Whether the phone is charging.", params: [] },
+  "device.isOnline": { description: "Whether the phone has internet access.", params: [] },
+  "device.wifiSsid": { description: "Name of the connected Wi-Fi network, or null.", params: [] },
+  "device.model": { description: "Phone model.", params: [] },
+  "location.current": { description: "Current location { lat, lng, accuracy } or null.", params: [] },
+  "volume.get": { description: "Volume of a stream in percent.", params: [p("stream", "string", "Stream", { enum: ["media", "ring", "alarm", "notification"] })] },
+  "volume.set": { description: "Set the volume of a stream in percent.", params: [p("stream", "string", "Stream", { enum: ["media", "ring", "alarm", "notification"] }), p("percent", "number", "0-100")] },
+  "ringer.set": { description: "Set the ringer mode.", params: [p("mode", "string", "Mode", { enum: ["normal", "vibrate", "silent"] })] },
+  "dnd.set": { description: "Turn Do Not Disturb on or off.", params: [p("enabled", "boolean", "true = on")] },
+  "brightness.set": { description: "Set screen brightness in percent.", params: [p("percent", "number", "0-100")] },
+  "storage.get": { description: "Read a value saved by the user's shortcuts.", params: [p("key", "string", "Key")] },
+  "storage.set": { description: "Save a value that later runs and other shortcuts can read.", params: [p("key", "string", "Key"), p("value", "string", "Value")] },
+  "date.format": { description: "Current date/time formatted with a java.time pattern, e.g. 'yyyy-MM-dd HH:mm EEEE'.", params: [p("pattern", "string", "Pattern")] },
+  runShortcut: { description: "Run another of the user's shortcuts by name and get its return value.", params: [p("name", "string", "Shortcut name"), p("input", "string", "Input passed to it", { optional: true })] },
+  chooseFromMenu: { description: "Ask the user to pick one option. Returns the option or null.", params: [p("title", "string", "Question"), p("options", "array", "Options (strings)")] },
+  askForInput: { description: "Ask the user to type an answer. Returns the text or null.", params: [p("prompt", "string", "Question")] },
+  confirm: { description: "Ask the user a yes/no question. Returns true or false.", params: [p("message", "string", "Question")] },
+};
+
+/** JSON Schema for a built-in AI tool's arguments. */
+export function aiToolSchema(name: string): Record<string, unknown> {
+  const spec = AI_TOOLS[name]!;
+  const properties: Record<string, unknown> = {};
+  for (const prm of spec.params) {
+    const s: Record<string, unknown> = { type: prm.type, description: prm.description };
+    if (prm.enum) s.enum = prm.enum;
+    if (prm.type === "array") s.items = { type: "string" };
+    properties[prm.name] = s;
+  }
+  return { type: "object", properties, required: spec.params.filter((x) => !x.optional).map((x) => x.name) };
+}

@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.androidshortcut.data.AiSettings
 import dev.androidshortcut.triggers.TriggerManager
 import dev.androidshortcut.webhook.WebhookConfig
 import dev.androidshortcut.webhook.WebhookHub
@@ -61,13 +62,26 @@ fun SettingsScreen(onBack: () -> Unit) {
     val port = portText.toIntOrNull()
     val portValid = port != null && port in 1024..65535
     val relayValid = !config.relayEnabled || config.relayBase.startsWith("http://") || config.relayBase.startsWith("https://")
-    val dirty = config != saved || port != saved.port
-    val canSave = dirty && portValid && relayValid
+    val savedAi = remember { AiSettings.load(context) }
+    var ai by remember { mutableStateOf(savedAi) }
+    val aiValid = ai.baseUrl.startsWith("http://") || ai.baseUrl.startsWith("https://")
+    var overlayGranted by remember { mutableStateOf(android.provider.Settings.canDrawOverlays(context)) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) overlayGranted = android.provider.Settings.canDrawOverlays(context)
+        }
+        lifecycle.lifecycle.addObserver(obs)
+        onDispose { lifecycle.lifecycle.removeObserver(obs) }
+    }
+    val dirty = config != saved || port != saved.port || ai != savedAi
+    val canSave = dirty && portValid && relayValid && aiValid
     val save: () -> Unit = {
         val next = config.copy(port = port!!)
         scope.launch {
             withContext(Dispatchers.IO) {
                 WebhookConfig.save(context, next)
+                if (ai != savedAi) AiSettings.save(context, ai)
                 TriggerManager.sync(context)
             }
             Toast.makeText(context, "Kaydedildi", Toast.LENGTH_SHORT).show()
@@ -90,6 +104,15 @@ fun SettingsScreen(onBack: () -> Unit) {
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            SectionHeader("Arka planda açma")
+            BackgroundLaunchCard(overlayGranted)
+
+            SectionHeader("Yapay zekâ")
+            AiSettingsCard(ai) { ai = it }
+
+            SectionHeader("Ortam değişkenleri")
+            EnvVarsSection()
+
             SectionHeader("Webhook · Yerel sunucu")
             Card {
                 ListItem(

@@ -8,12 +8,13 @@ import dev.androidshortcut.run.ShortcutRunner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** Fires `on.time(...)` triggers, then schedules the next occurrence. */
+/** Fires `on.time(...)` and `on.cron(...)` triggers, then schedules the next occurrence. */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra(EXTRA_ID) ?: return
         val at = intent.getStringExtra(EXTRA_AT) ?: ""
-        ShortcutRunner.enqueue(context, id, mapOf("type" to "time", "at" to at))
+        val event = if (intent.getStringExtra(EXTRA_TYPE) == "cron") mapOf("type" to "cron", "expr" to at) else mapOf("type" to "time", "at" to at)
+        ShortcutRunner.enqueue(context, id, event)
         val pending = goAsync()
         App.instance.scope.launch(Dispatchers.IO) {
             try {
@@ -27,5 +28,6 @@ class AlarmReceiver : BroadcastReceiver() {
     companion object {
         const val EXTRA_ID = "id"
         const val EXTRA_AT = "at"
+        const val EXTRA_TYPE = "type"
     }
 }

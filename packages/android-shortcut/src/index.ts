@@ -113,6 +113,12 @@ export const on = {
   manual: (): TriggerSpec => ({ type: "manual" }),
   /** Every day (or on given days) at "HH:mm". */
   time: (at: `${number}:${number}`, options: { days?: Weekday[] } = {}): TriggerSpec => ({ type: "time", at, ...options }),
+  /**
+   * On a cron schedule (local time): "minute hour day-of-month month day-of-week".
+   * Supports *, a-b, a,b, steps (*\/15), names (mon, jan) and @hourly/@daily/@weekly/@monthly/@yearly.
+   * Example: on.cron("30 8 * * mon-fri") — weekdays at 08:30.
+   */
+  cron: (expr: string): TriggerSpec => ({ type: "cron", expr }),
   /** Every N minutes (Android minimum: 15). */
   interval: (minutes: number): TriggerSpec => ({ type: "interval", minutes }),
   /** When the battery level crosses a threshold. */
@@ -275,6 +281,79 @@ export const storage = {
   get<T = any>(key: string, fallback?: T): T { native("storage.get"); },
   set(key: string, value: unknown): void { native("storage.set"); },
   remove(key: string): void { native("storage.remove"); },
+};
+
+/**
+ * App-wide environment variables, defined in the app (Settings → Ortam değişkenleri).
+ * The name must be a fixed string. The user approves each variable per shortcut;
+ * an unapproved or missing variable reads as null.
+ */
+export const env = {
+  get(name: string): string | null { native("env.get"); },
+};
+
+/** A built-in action the model may call (see the list in the README). */
+export type AiBuiltinTool =
+  | "notify" | "toast" | "vibrate" | "speak" | "openUrl" | "openApp" | "flashlight"
+  | "clipboard.get" | "clipboard.set" | "http.get" | "http.post"
+  | "device.batteryLevel" | "device.isCharging" | "device.isOnline" | "device.wifiSsid" | "device.model"
+  | "location.current" | "volume.get" | "volume.set" | "ringer.set" | "dnd.set" | "brightness.set"
+  | "storage.get" | "storage.set" | "date.format" | "runShortcut" | "chooseFromMenu" | "askForInput" | "confirm";
+
+/** A tool written in the script itself. */
+export interface AiCustomTool<A = any> {
+  /** Letters, digits, _ and - (what the model sees). */
+  name: string;
+  description: string;
+  /** Either simple `{ city: "string", days: "number" }` or a full JSON Schema object. */
+  parameters?: Record<string, "string" | "number" | "boolean" | "object" | "array"> | { type: "object"; [key: string]: unknown };
+  run: (args: A) => unknown;
+}
+
+export interface AiMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+export interface AiOptions {
+  /** The task or question. Use `messages` instead for a whole conversation. */
+  prompt?: string;
+  messages?: AiMessage[];
+  system?: string;
+  /** Model id as the provider names it, e.g. "anthropic/claude-opus-5-5" on OpenRouter. Default: the app setting. */
+  model?: string;
+  /** Tools the model may use. The user can switch built-in ones off per shortcut. */
+  tools?: (AiBuiltinTool | AiCustomTool)[];
+  /** Maximum model turns when using tools (default 8, max 25). */
+  maxSteps?: number;
+  /** Ask for a JSON object and return it parsed. */
+  json?: boolean;
+  temperature?: number;
+  maxTokens?: number;
+  /** Override the app settings, e.g. to use another provider for this call. */
+  baseUrl?: string;
+  apiKey?: string | null;
+}
+
+/**
+ * Language models through any OpenAI-compatible API — OpenRouter by default,
+ * or OpenAI, Ollama, LM Studio… (Settings → Yapay zekâ).
+ */
+export interface Ai {
+  /** Gives the model a task; it may call the tools you list, several times, then answers. */
+  run(options: AiOptions & { json: true }): Promise<any>;
+  run(options: AiOptions): Promise<string>;
+  /** One question, one answer. */
+  ask(prompt: string, options?: Omit<AiOptions, "prompt" | "messages" | "tools"> & { json: true }): Promise<any>;
+  ask(prompt: string, options?: Omit<AiOptions, "prompt" | "messages" | "tools">): Promise<string>;
+  /** Declares a tool written in the script, with typed arguments. */
+  tool<A = any>(tool: AiCustomTool<A>): AiCustomTool<A>;
+}
+
+export const ai: Ai = {
+  run(): Promise<any> { native("ai.run"); },
+  ask(): Promise<any> { native("ai.ask"); },
+  tool: (t) => t,
 };
 
 export const date = {

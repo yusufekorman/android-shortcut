@@ -13,6 +13,7 @@ import androidx.work.WorkManager
 import dev.androidshortcut.App
 import dev.androidshortcut.PinnedShortcuts
 import dev.androidshortcut.data.StoredShortcut
+import dev.androidshortcut.engine.Cron
 import dev.androidshortcut.engine.Json
 import dev.androidshortcut.engine.Trigger
 import dev.androidshortcut.run.RunShortcutWorker
@@ -77,11 +78,11 @@ object TriggerManager {
         val active = mutableSetOf<String>()
         for (sc in shortcuts) {
             sc.ir.triggers.forEachIndexed { index, t ->
-                if (t.type != "time") return@forEachIndexed
+                if (t.type != "time" && t.type != "cron") return@forEachIndexed
                 val key = "${sc.id}#$index"
                 active += key
                 val next = nextOccurrence(t, ZonedDateTime.now()) ?: return@forEachIndexed
-                val pi = alarmIntent(ctx, sc.id, index, t.str("at") ?: "", PendingIntent.FLAG_UPDATE_CURRENT) ?: return@forEachIndexed
+                val pi = alarmIntent(ctx, sc.id, index, t.type, t.str("at") ?: t.str("expr") ?: "", PendingIntent.FLAG_UPDATE_CURRENT) ?: return@forEachIndexed
                 val at = next.toInstant().toEpochMilli()
                 if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
                     am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
@@ -93,21 +94,23 @@ object TriggerManager {
         val previous = prefs.getStringSet("alarms", emptySet()).orEmpty()
         for (key in previous - active) {
             val (id, index) = key.split("#").let { it[0] to it[1].toInt() }
-            alarmIntent(ctx, id, index, "", PendingIntent.FLAG_NO_CREATE)?.let { am.cancel(it); it.cancel() }
+            alarmIntent(ctx, id, index, "", "", PendingIntent.FLAG_NO_CREATE)?.let { am.cancel(it); it.cancel() }
         }
         prefs.edit().putStringSet("alarms", active).apply()
     }
 
-    private fun alarmIntent(ctx: Context, id: String, index: Int, at: String, flags: Int): PendingIntent? {
+    private fun alarmIntent(ctx: Context, id: String, index: Int, type: String, at: String, flags: Int): PendingIntent? {
         val intent = Intent(ctx, AlarmReceiver::class.java)
             .setAction("dev.androidshortcut.ALARM:$id#$index")
             .putExtra(AlarmReceiver.EXTRA_ID, id)
+            .putExtra(AlarmReceiver.EXTRA_TYPE, type)
             .putExtra(AlarmReceiver.EXTRA_AT, at)
         return PendingIntent.getBroadcast(ctx, (id + index).hashCode(), intent, flags or PendingIntent.FLAG_IMMUTABLE)
     }
 
     /** Next time the trigger fires strictly after [now] (+30 s, so a just-fired alarm is not rescheduled for itself). */
     fun nextOccurrence(t: Trigger, now: ZonedDateTime): ZonedDateTime? {
+        if (t.type == "cron") return Cron.parseOrNull(t.str("expr") ?: "")?.next(now.plusSeconds(30))
         val at = t.str("at")?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: return null
         val days = t.list("days")?.map { DAYS.getValue(it) }?.toSet()
         val after = now.plusSeconds(30)

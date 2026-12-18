@@ -9,6 +9,9 @@ interface Host {
     fun supports(fn: String): Boolean
 
     suspend fun call(fn: String, args: List<Any?>): Any?
+
+    /** Language-model access for ai.run / ai.ask, or null if unavailable. */
+    val ai: AiBackend? get() = null
 }
 
 /** Persistent key-value storage for `storage.*`. */
@@ -356,6 +359,7 @@ class Interpreter(
         tick()
         val line = currentLine
         try {
+            if (fn == "ai.run" || fn == "ai.ask") return aiCall(fn, args)
             if (core.supports(fn)) return core.call(fn, args)
             if (host.supports(fn)) return Js.normalize(host.call(fn, args))
         } catch (e: ScriptError) {
@@ -366,6 +370,20 @@ class Interpreter(
             throw ScriptError("$fn başarısız: ${e.message ?: e.javaClass.simpleName}", line)
         }
         throw ScriptError("'$fn' bu cihazda desteklenmiyor")
+    }
+
+    private suspend fun aiCall(fn: String, args: List<Any?>): Any? {
+        val backend = host.ai ?: throw ScriptError("Yapay zekâ bu cihazda kullanılamıyor")
+        val agent = AiAgent(
+            backend,
+            callBuiltin = { name, a -> callFunction(name, a) },
+            callClosure = { closure, arg -> callValue(closure, listOf(arg)) },
+            log = core.logger,
+        )
+        return Js.normalize(
+            if (fn == "ai.ask") agent.ask(args.getOrNull(0), args.getOrNull(1) as? Map<*, *>)
+            else agent.run(args.getOrNull(0) as? Map<*, *> ?: throw ScriptError("ai.run({ prompt, ... }) bir nesne bekler")),
+        )
     }
 
     private suspend fun invoke(name: String, args: List<Any?>): Any? {

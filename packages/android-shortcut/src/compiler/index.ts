@@ -18,7 +18,8 @@ import {
   type Stmt,
   type TriggerSpec,
 } from "../ir.js";
-import { FUNCTIONS, METHODS, NAMESPACES, TRIGGER_NAMES, type Permission } from "../registry.js";
+import { AI_TOOLS, FUNCTIONS, METHODS, NAMESPACES, TRIGGER_NAMES, aiToolSchema, type Permission } from "../registry.js";
+import { CronError, normalizeCron, parseCron } from "../cron.js";
 
 export interface Diagnostic {
   message: string;
@@ -78,6 +79,8 @@ class Compiler {
   private compiledFunctions: Record<string, FunctionDef> = {};
   private staticConsts = new Map<string, unknown>();
   private permissions = new Set<Permission>();
+  private envNames = new Set<string>();
+  private aiTools = new Set<string>();
   private tmpCounter = 0;
   private loopDepth = 0;
   private hasImports = false;
@@ -234,7 +237,11 @@ class Compiler {
     if (result && configNode && Object.keys(this.compiledFunctions).length) {
       result.functions = this.compiledFunctions;
     }
-    if (result) result.permissions = [...this.permissions].sort();
+    if (result) {
+      result.permissions = [...this.permissions].sort();
+      if (this.envNames.size) result.env = [...this.envNames].sort();
+      if (this.aiTools.size) result.aiTools = [...this.aiTools].sort();
+    }
     return result;
   }
 
@@ -317,7 +324,7 @@ class Compiler {
       if (tr.type === "bluetooth") this.permissions.add("bluetooth");
       if (tr.type === "wifi" && tr.ssid) this.permissions.add("location");
       if (tr.type === "notification") this.permissions.add("notificationListener");
-      if (tr.type === "time") this.permissions.add("exactAlarm");
+      if (tr.type === "time" || tr.type === "cron") this.permissions.add("exactAlarm");
       if (tr.type === "webhook") this.permissions.add("batteryOptimization");
       if (tr.type === "location") {
         this.permissions.add("location");
@@ -456,6 +463,17 @@ class Compiler {
         }
         return { type: "share", types };
       }
+      case "cron": {
+        const expr = args[0];
+        if (typeof expr !== "string") throw new CompileFailure("on.cron('dakika saat gün ay haftanın-günü') bekler, ör. on.cron('*/15 9-18 * * mon-fri')", n);
+        try {
+          parseCron(expr);
+        } catch (e) {
+          if (e instanceof CronError) throw new CompileFailure(e.message, n);
+          throw e;
+        }
+        return { type: "cron", expr: normalizeCron(expr) };
+      }
       case "webhook": {
         const hook = args[0];
         if (typeof hook !== "string" || !/^[a-z0-9][a-z0-9_-]{0,39}$/.test(hook)) {
@@ -465,6 +483,54 @@ class Compiler {
       }
     }
     throw new CompileFailure("Bilinmeyen tetikleyici", n);
+  }
+
+  /**
+   * Compiles the options of ai.run/ai.ask. Built-in tools named by string
+   * (`tools: ["notify"]`) are checked and replaced by their description and
+   * JSON schema, so the app can offer them to the model.
+   */
+  private aiOptions(node: t.Expression): Expr {
+    const n = unwrapTs(node);
+    if (n.type !== "ObjectExpression") return this.expr(n);
+    const props: [string, Expr][] = [];
+    for (const p of n.properties) {
+      const key = propKey(p);
+      if (key !== "tools" || p.type !== "ObjectProperty") {
+        props.push(...(this.expr({ ...n, properties: [p] } as t.ObjectExpression) as { props: [string, Expr][] }).props);
+        continue;
+      }
+      const list = unwrapTs(p.value as t.Expression);
+      if (list.type !== "ArrayExpression") {
+        throw new CompileFailure("tools doğrudan bir dizi olmalı: tools: ['notify', 'device.batteryLevel', özelAraç]", list);
+      }
+      const items: Expr[] = [];
+      for (const el of list.elements) {
+        if (!el || el.type === "SpreadElement") throw new CompileFailure("tools içinde ... desteklenmiyor", el ?? list);
+        const v = unwrapTs(el as t.Expression);
+        if (v.type === "StringLiteral") {
+          const spec = AI_TOOLS[v.value];
+          if (!spec) {
+            throw new CompileFailure(`'${v.value}' yapay zekâ aracı olarak kullanılamaz${suggest(v.value, Object.keys(AI_TOOLS))}. Kullanılabilenler: ${Object.keys(AI_TOOLS).join(", ")}`, v);
+          }
+          FUNCTIONS[v.value]?.permissions?.forEach((x) => this.permissions.add(x));
+          this.aiTools.add(v.value);
+          items.push({
+            k: "obj",
+            props: [
+              ["builtin", { k: "lit", v: v.value }],
+              ["description", { k: "lit", v: spec.description }],
+              ["parameters", { k: "lit", v: JSON.stringify(aiToolSchema(v.value)) }],
+              ["order", { k: "arr", items: spec.params.map((x) => ({ k: "lit", v: x.name }) as Expr) }],
+            ],
+          });
+        } else {
+          items.push(this.expr(v));
+        }
+      }
+      props.push(["tools", { k: "arr", items }]);
+    }
+    return { k: "obj", props };
   }
 
   private functionDef(fn: t.FunctionDeclaration): FunctionDef {
@@ -981,6 +1047,20 @@ class Compiler {
         throw new CompileFailure(`'${api}' ${min === max ? min : `${min}-${max}`} argüman alır, ${argList().length} verildi`, n);
       }
       spec.permissions?.forEach((p) => this.permissions.add(p));
+      if (api === "env.get") {
+        const name = tryStatic(n.arguments[0] as t.Expression, this.staticConsts);
+        if (typeof name !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+          throw new CompileFailure("env.get sabit bir değişken adı bekler (harf, rakam, _), ör. env.get('API_URL')", n.arguments[0] ?? n);
+        }
+        this.envNames.add(name);
+        return { k: "call", fn: api, args: [{ k: "lit", v: name }] };
+      }
+      if (api === "ai.tool") return argList()[0]!;
+      if (api === "ai.run" || api === "ai.ask") {
+        const optIndex = api === "ai.run" ? 0 : 1;
+        const args = n.arguments.map((a, i) => (i === optIndex ? this.aiOptions(a as t.Expression) : this.expr(a as t.Expression)));
+        return { k: "call", fn: api, args };
+      }
       return { k: "call", fn: api, args: argList() };
     }
 

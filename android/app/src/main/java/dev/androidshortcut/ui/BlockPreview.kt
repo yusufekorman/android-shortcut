@@ -173,6 +173,21 @@ private val ACTIONS: Map<String, Pair<String, Color>> = mapOf(
     "brightness.set" to ("Parlaklık" to Color(0xFFFFCC00)),
     "storage.set" to ("Kalıcı değer kaydet" to Color(0xFF8E8E93)),
     "storage.remove" to ("Kalıcı değer sil" to Color(0xFF8E8E93)),
+    "ai.run" to ("Yapay zekâ görevi" to Color(0xFF8E44AD)),
+    "ai.ask" to ("Yapay zekâya sor" to Color(0xFF8E44AD)),
+)
+
+/** Turkish names of actions and queries (used for the AI tool switches). */
+val ACTION_NAMES: Map<String, String> = ACTIONS.mapValues { it.value.first } + mapOf(
+    "clipboard.get" to "Panoyu oku",
+    "device.batteryLevel" to "Pil seviyesi",
+    "device.isCharging" to "Şarj durumu",
+    "device.isOnline" to "İnternet durumu",
+    "device.wifiSsid" to "Wi-Fi adı",
+    "device.model" to "Cihaz modeli",
+    "volume.get" to "Ses seviyesini oku",
+    "storage.get" to "Kalıcı değer oku",
+    "date.format" to "Tarih/saat",
 )
 
 /** Prints IR expressions back as (approximate) TypeScript. */

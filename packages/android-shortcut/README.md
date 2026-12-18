@@ -66,6 +66,7 @@ QR kodu telefonun kamerasıyla okut (veya bağlantıyı aç): Kısayollar uygula
 | `on.manual()` | Uygulamadan, ana ekran kısayolundan, bağlantıdan | `{ type }` |
 | `on.time("07:30", { days: ["mon", …] })` | Her gün / seçili günlerde | `{ type, at }` |
 | `on.interval(30)` | N dakikada bir (en az 15) | `{ type, minutes }` |
+| `on.cron("30 8 * * mon-fri")` | Cron zamanlaması (yerel saat) | `{ type, expr }` |
 | `on.battery({ below: 20 })` / `({ above: 80 })` | Pil eşiği geçilince | `{ type, level }` |
 | `on.charging("connected" \| "disconnected")` | Şarj takılınca / çıkınca | `{ type, event }` |
 | `on.wifi("connected", { ssid? })` | Wi-Fi bağlanınca / kopunca | `{ type, event, ssid }` |
@@ -82,6 +83,18 @@ Elle çalıştırmada `event.via` nereden başlatıldığını söyler: `"app"`,
 `"link"` veya `"shortcut"` (`runShortcut` ile; o zaman `event.input` ve `event.caller` de dolu).
 
 `triggers` verilmezse kısayol yalnızca elle çalışır.
+
+### Cron
+
+`on.cron("dakika saat ayın-günü ay haftanın-günü")`, Unix cron ile aynı şekilde çalışır: `*`, `1-5`, `1,15`,
+`*/15`, `9-18/2`, ay/gün adları (`jan`, `mon`; haftanın günü için 0 ve 7 pazar) ve `@hourly`, `@daily`,
+`@weekly`, `@monthly`, `@yearly`. İki gün alanı da kısıtlıysa biri tutması yeter (klasik cron kuralı).
+Derleyici ifadeyi doğrular; telefon her seferinde bir sonraki zamanı hesaplayıp tam zamanlı alarm kurar.
+
+```ts
+on.cron("*/15 9-18 * * mon-fri")  // hafta içi 09:00-18:45 arası 15 dakikada bir
+on.cron("0 9 1 * *")              // her ayın 1'i 09:00
+```
 
 ### Webhook
 
@@ -150,8 +163,63 @@ const sonuc = await runShortcut("Başka kısayol", { veri: 1 }); // onun event.i
 ```
 
 Uygulama açıksa (ya da widget, kutucuk, ana ekran kısayolundan başlatıldıysa) iletişim kutusu hemen açılır.
-Arka planda (tetikleyiciyle) çalışırken "Diğer uygulamaların üzerinde göster" izni yoksa bir bildirim çıkar,
+Arka planda (tetikleyiciyle) çalışırken de, "Diğer uygulamaların üzerinde göster" izni bir kez verildiyse
+(Ayarlar → Arka planda açma) sormadan açılır; bu izin yoksa Android buna izin vermediği için bir bildirim çıkar,
 dokununca soru açılır. 5 dakika içinde yanıtlanmazsa vazgeçilmiş sayılır (`null`, `confirm` için `false`).
+
+## Ortam değişkenleri
+
+Uygulamada **Ayarlar → Ortam değişkenleri**'nden bir kez tanımlanır, bütün kısayollar okuyabilir.
+"Gizli" işaretlenenler Android Keystore ile şifreli saklanır ve listede görünmez.
+
+```ts
+const url = env.get("EV_ASISTANI_URL") ?? "http://192.168.1.5:8123"; // tanımlı değilse null
+```
+
+Ad sabit bir metin olmalı; derleyici okunan adları kısayola yazar. Kısayolun ayrıntılarındaki **Erişim**
+bölümünde her değişken görünür ve tek tek kapatılabilir (kapalıysa `null` döner).
+
+## Yapay zekâ
+
+`ai.run` ve `ai.ask`, OpenAI uyumlu her API ile çalışır: varsayılan **OpenRouter** (tek anahtarla
+yüzlerce model), ayrıca OpenAI, Ollama, LM Studio vb. Adres, anahtar ve varsayılan model uygulamada
+**Ayarlar → Yapay zekâ**'dan girilir; anahtar şifreli saklanır.
+
+```ts
+const cevap = await ai.ask("Bugün ne giysem? Hava 12°C, yağmurlu.");
+
+// Araç kullanımı: model listelediğin eylemleri gerektiği kadar çağırır, sonra yanıt verir.
+const not = ai.tool<{ metin: string }>({
+  name: "not_ekle",
+  description: "Not defterine not ekler",
+  parameters: { metin: "string" },        // kısa biçim ya da tam JSON Schema
+  run: (a) => { storage.set("son-not", a.metin); return { tamam: true }; },
+});
+
+const sonuc = await ai.run({
+  system: "Telefon asistanısın, kısa yanıt ver.",
+  prompt: "Pilim kaç? %20'nin altındaysa ekranı kıs ve bana bildirim gönder.",
+  tools: ["device.batteryLevel", "brightness.set", "notify", not],
+  model: "sağlayıcı/model-adı",           // isteğe bağlı; yoksa ayarlardaki model
+  maxSteps: 6,                             // en fazla model turu (varsayılan 8)
+});
+
+const veri = await ai.run({ prompt: "3 film öner", json: true }); // JSON nesnesi döner
+```
+
+Diğer seçenekler: `messages` (sohbet geçmişi), `temperature`, `maxTokens`, ve tek çağrı için
+`baseUrl` / `apiKey` (ör. `apiKey: env.get("OPENAI_KEY")`).
+
+Model'e verilebilecek yerleşik eylemler: `notify`, `toast`, `vibrate`, `speak`, `openUrl`, `openApp`,
+`flashlight`, `clipboard.get`, `clipboard.set`, `http.get`, `http.post`, `device.batteryLevel`,
+`device.isCharging`, `device.isOnline`, `device.wifiSsid`, `device.model`, `location.current`,
+`volume.get`, `volume.set`, `ringer.set`, `dnd.set`, `brightness.set`, `storage.get`, `storage.set`,
+`date.format`, `runShortcut`, `chooseFromMenu`, `askForInput`, `confirm`.
+
+Hangi eylemleri vereceğini sen seçersin: `tools` dizisinde olmayan bir eylemi model kullanamaz.
+Kısayolu eklemek onay sayılır, ayrıca sorulmaz. Kısayolun ayrıntılarındaki **Erişim** bölümünden her
+eylemi tek tek kapatabilirsin; kapalı eylem modele hiç gösterilmez. Modelin her araç çağrısı çalışma
+günlüğüne yazılır.
 
 ## Desteklenen TypeScript
 

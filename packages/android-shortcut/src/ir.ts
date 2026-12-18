@@ -23,6 +23,10 @@ export interface ShortcutFile {
   functions?: Record<string, FunctionDef>;
   /** Android capabilities the shortcut needs (computed by the compiler). */
   permissions: string[];
+  /** App-wide environment variables the shortcut reads with env.get (approved per shortcut in the app). */
+  env?: string[];
+  /** Built-in actions the shortcut offers to an AI model as tools (approved per shortcut in the app). */
+  aiTools?: string[];
   /** Original TypeScript source, so the shortcut can be edited again on the phone. */
   source?: string;
 }
@@ -38,6 +42,8 @@ export type TriggerSpec =
   | { type: "manual" }
   | { type: "time"; at: string; days?: Weekday[] }
   | { type: "interval"; minutes: number }
+  /** 5-field cron expression (local time), macros expanded, e.g. "*\/15 9-18 * * 1-5". */
+  | { type: "cron"; expr: string }
   | { type: "battery"; below?: number; above?: number }
   | { type: "charging"; event: "connected" | "disconnected" }
   | { type: "wifi"; event: "connected" | "disconnected"; ssid?: string }

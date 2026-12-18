@@ -58,7 +58,7 @@ object ShortcutRunner {
 
         _running.update { it + id }
         val result = try {
-            Execution.run(sc.ir, AndroidHost(context, sc.ir.name, depth), PrefsStore(context), event)
+            Execution.run(sc.ir, AndroidHost(context, sc.ir.name, depth, sc.id), PrefsStore(context), event)
         } finally {
             _running.update { it - id }
         }

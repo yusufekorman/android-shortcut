@@ -17,7 +17,7 @@ import kotlin.math.roundToLong
  */
 class CoreFunctions(
     private val store: KeyValueStore,
-    private val logger: (String) -> Unit,
+    val logger: (String) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {

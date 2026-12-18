@@ -298,3 +298,68 @@ describe("interaction, location and share", () => {
     expect(errors(`${header}export default shortcut({ name: "S", triggers: [on.share({ types: ["pdf"] })], run() {} });`)[0]!.message).toMatch(/types/);
   });
 });
+
+describe("cron trigger", () => {
+  const tr = (expr: string) => `import { shortcut, on, notify } from "android-shortcut";
+export default shortcut({ name: "C", triggers: [on.cron(${JSON.stringify(expr)})], run() { notify("x"); } });`;
+
+  it("validates and normalises expressions", () => {
+    expect(ok(tr("*/15 9-18 * * MON-FRI")).triggers).toEqual([{ type: "cron", expr: "*/15 9-18 * * mon-fri" }]);
+    expect(ok(tr("@daily")).triggers).toEqual([{ type: "cron", expr: "0 0 * * *" }]);
+    expect(ok(tr("@daily")).permissions).toContain("exactAlarm");
+    expect(errors(tr("* * *"))[0]!.message).toMatch(/5 alan/);
+    expect(errors(tr("61 * * * *"))[0]!.message).toMatch(/dakika 0-59/);
+    expect(errors(tr("0 0 * * funday"))[0]!.message).toMatch(/bilinmeyen/);
+  });
+});
+
+describe("cron schedule", async () => {
+  const { nextCron } = await import("../src/cron.js");
+  const at = (s: string) => new Date(s);
+  const fmt = (d: Date | null) =>
+    d && `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+
+  it("finds the next run", () => {
+    expect(fmt(nextCron("*/15 * * * *", at("2026-03-02T10:07:30")))).toBe("2026-03-02 10:15");
+    expect(fmt(nextCron("30 8 * * mon-fri", at("2026-03-06T09:00:00")))).toBe("2026-03-09 08:30"); // Fri → Mon
+    expect(fmt(nextCron("0 0 1 * *", at("2026-01-31T12:00:00")))).toBe("2026-02-01 00:00");
+    expect(fmt(nextCron("0 12 29 2 *", at("2026-03-01T00:00:00")))).toBe("2028-02-29 12:00");
+    // both day fields restricted → either matches (the 13th or any Friday)
+    expect(fmt(nextCron("0 9 13 * 5", at("2026-03-01T00:00:00")))).toBe("2026-03-06 09:00");
+    expect(fmt(nextCron("0 9 * * 7", at("2026-03-02T00:00:00")))).toBe("2026-03-08 09:00"); // 7 = Sunday
+  });
+});
+
+describe("env and ai", () => {
+  const src = (code: string) => `import { shortcut, env, ai, notify } from "android-shortcut";
+const tavsiye = { name: "tavsiye", description: "d", parameters: { konu: "string" }, run: (a: any) => "ok" };
+export default shortcut({ name: "A", async run() {\n${code}\n} });`;
+
+  it("records env names and requires a fixed name", () => {
+    const sc = ok(src(`notify(env.get("API_URL") ?? ""); env.get("B");`));
+    expect(sc.env).toEqual(["API_URL", "B"]);
+    expect(errors(src(`const n = String(1); env.get(n);`))[0]!.message).toMatch(/sabit/);
+    expect(errors(src(`env.get("bad-name");`))[0]!.message).toMatch(/sabit/);
+  });
+
+  it("expands built-in tools and collects their permissions", () => {
+    const sc = ok(src(`const r = await ai.run({ prompt: "hi", model: "x/y", tools: ["notify", "location.current", tavsiye], maxSteps: 3 }); notify(r);`));
+    expect(sc.aiTools).toEqual(["location.current", "notify"]);
+    expect(sc.permissions).toEqual(expect.arrayContaining(["location", "notifications"]));
+    const call = JSON.stringify(sc.actions);
+    expect(call).toContain('"builtin"');
+    expect(call).toContain('\\"required\\":[\\"title\\"]');
+    expect(call).toContain('"name":"tavsiye"');
+  });
+
+  it("rejects unknown tools and non-literal tool lists", () => {
+    expect(errors(src(`await ai.run({ prompt: "x", tools: ["notfy"] });`))[0]!.message).toMatch(/'notify' mi/);
+    expect(errors(src(`await ai.run({ prompt: "x", tools: ["openApp", "wait"] });`))[0]!.message).toMatch(/'wait' yapay zekâ/);
+    expect(errors(src(`const t = ["notify"]; await ai.run({ prompt: "x", tools: t });`))[0]!.message).toMatch(/doğrudan bir dizi/);
+  });
+
+  it("compiles ai.ask", () => {
+    const sc = ok(src(`const a = await ai.ask("2+2?", { json: true }); notify(String(a.x));`));
+    expect(sc.aiTools).toBeUndefined();
+  });
+});

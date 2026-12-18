@@ -268,6 +268,11 @@ fun DetailScreen(id: String, onBack: () -> Unit, onEdit: (String) -> Unit) {
                     }
                 }
 
+                if (sc.ir.env.isNotEmpty() || sc.ir.aiTools.isNotEmpty()) {
+                    item { SectionHeader("Erişim") }
+                    item { AccessCard(sc.id, sc.ir.env, sc.ir.aiTools) }
+                }
+
                 item { SectionHeader("Eylemler") }
                 item { BlockPreview(sc.ir) }
 

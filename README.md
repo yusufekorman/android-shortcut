@@ -56,12 +56,16 @@ export default shortcut({
 ## Uygulama
 
 - **Kısayollar** ızgarası (dokun → çalıştır) ve **Otomasyonlar** (aç/kapat), çalışma günlüğü.
-- **Editör**: sözdizimi renklendirme, satır numaraları, hata satırına atlama, otomatik girinti, sembol çubuğu, 12 şablon.
+- **Editör**: sözdizimi renklendirme, satır numaraları, hata satırına atlama, otomatik girinti, sembol çubuğu, 14 şablon.
 - **Hızlı erişim**: ana ekran widget'ı (seçilen kısayollar), 3 Hızlı Ayarlar kutucuğu, Paylaş menüsünde
   "Kısayolla çalıştır" (`on.share`), kısayolların birbirini çağırması (`runShortcut`).
 - **Etkileşim**: `chooseFromMenu`, `askForInput`, `confirm`, `alert` iletişim kutuları.
 - **Webhook**: yerel HTTP sunucusu (kısayolun dönüş değeri HTTP yanıtı olur) ve ntfy uyumlu aktarıcı.
 - **Konum**: `on.location` (Google Play Hizmetleri geofence) ve `location.current()`.
+- **Cron**: `on.cron("30 8 * * mon-fri")`, tam zamanlı alarmlarla.
+- **Ortam değişkenleri**: Ayarlar'da bir kez tanımla, `env.get("AD")` ile oku; gizliler Keystore ile şifreli.
+- **Yapay zekâ**: `ai.ask` / `ai.run`, OpenRouter veya OpenAI uyumlu herhangi bir API; model, seçtiğin
+  telefon eylemlerini ve kodda yazdığın araçları kendisi çağırabilir (tool use). Her eylem kısayol başına kapatılabilir.
 - **Detay**: tetikleyiciler, eksik izinler için tek dokunuşla "İzin ver", eylemlerin blok görünümü, son çalışmalar.
 - **İçe aktarma**: `ashortcut://import?...` bağlantısı, QR kodu veya `.shortcut.json` dosyası; önizleme + onay.
 - Arka planda başarısız olan kısayollar satır numarasıyla bildirim gönderir.
@@ -118,8 +122,9 @@ Elle yayımlamak için: `cd packages/android-shortcut && npm login && npm publis
 
 ## Sınırlamalar
 
-- Android 10+ arka plandan uygulama açmayı kısıtlar: tetikleyiciyle çalışan bir kısayol `openApp`/`openUrl`
-  kullanıyorsa "Diğer uygulamaların üzerinde göster" izni gerekir; izin yoksa dokunulabilir bir bildirim gösterilir.
+- Android 10+ arka plandan uygulama açmayı kısıtlar. "Diğer uygulamaların üzerinde göster" izni bir kez verilirse
+  (Ayarlar → Arka planda açma) tetikleyiciyle çalışan kısayollar uygulama, bağlantı ve soruları sormadan açar;
+  izin yoksa Android buna izin vermediği için dokunulabilir bir bildirim gösterilir.
 - Wi-Fi adı (SSID) için konum izni gerekir. Bazı üreticiler (Xiaomi, Huawei vb.) arka plan servislerini kapatabilir;
   pil optimizasyonundan muaf tutmak gerekebilir.
 - Sınıflar, `...spread` ve RegExp desteklenmez (derleyici alternatifini söyler).

@@ -32,6 +32,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import dev.androidshortcut.App
 import dev.androidshortcut.R
+import dev.androidshortcut.data.AccessStore
+import dev.androidshortcut.data.AiSettings
+import dev.androidshortcut.engine.AiBackend
 import dev.androidshortcut.engine.Host
 import dev.androidshortcut.engine.Js
 import dev.androidshortcut.engine.Json
@@ -59,9 +62,58 @@ class AndroidHost(
     private val shortcutName: String,
     /** Nesting level of runShortcut() calls, to stop endless recursion. */
     private val depth: Int = 0,
+    /** Id of the running shortcut, for its per-shortcut access switches. */
+    private val shortcutId: String? = null,
 ) : Host {
 
     override fun supports(fn: String): Boolean = fn in FUNCTIONS
+
+    private fun allowed(item: String) = shortcutId == null || App.instance.access.isAllowed(shortcutId, item)
+
+    override val ai: AiBackend = object : AiBackend {
+        private val settings by lazy { AiSettings.load(context) }
+        override val defaultModel: String? get() = settings.model
+        override fun toolAllowed(name: String) = allowed(AccessStore.tool(name))
+        override suspend fun chat(body: Map<String, Any?>, baseUrl: String?, apiKey: String?): Map<String, Any?> =
+            aiChat(body, baseUrl ?: settings.baseUrl, apiKey ?: settings.apiKey)
+    }
+
+    /** POST {base}/chat/completions (OpenAI-compatible: OpenRouter, OpenAI, Ollama, LM Studio…). */
+    private suspend fun aiChat(body: Map<String, Any?>, baseUrl: String, apiKey: String): Map<String, Any?> = withContext(Dispatchers.IO) {
+        val base = baseUrl.trim().trimEnd('/')
+        if (!base.startsWith("http://") && !base.startsWith("https://")) throw ScriptError("Yapay zekâ adresi geçersiz: $base")
+        val conn = URL("$base/chat/completions").openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = 20_000
+            conn.readTimeout = 180_000
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            if (apiKey.isNotBlank()) conn.setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
+            // OpenRouter app attribution (optional, ignored by other providers)
+            conn.setRequestProperty("X-Title", "Kisayollar")
+            conn.outputStream.use { it.write(Json.stringify(body).toByteArray(Charsets.UTF_8)) }
+            val status = conn.responseCode
+            val text = (if (status >= 400) conn.errorStream else conn.inputStream)?.use { String(it.readBytes(), Charsets.UTF_8) } ?: ""
+            val parsed = runCatching { Json.parse(text) }.getOrNull() as? Map<*, *>
+            if (status >= 400) {
+                val msg = (parsed?.get("error") as? Map<*, *>)?.get("message") ?: parsed?.get("error") ?: text.take(300)
+                val hint = when (status) {
+                    401, 403 -> " (API anahtarını kontrol edin: Ayarlar → Yapay zekâ)"
+                    404 -> " (adres veya model adı yanlış olabilir)"
+                    429 -> " (istek sınırı aşıldı, biraz sonra deneyin)"
+                    else -> ""
+                }
+                throw ScriptError("Yapay zekâ isteği başarısız ($status): ${Js.toStr(msg)}$hint")
+            }
+            @Suppress("UNCHECKED_CAST")
+            (parsed as? Map<String, Any?>) ?: throw ScriptError("Yapay zekâ yanıtı okunamadı: ${text.take(200)}")
+        } catch (e: java.io.IOException) {
+            throw ScriptError("Yapay zekâya bağlanılamadı: ${e.message ?: e.javaClass.simpleName}")
+        } finally {
+            conn.disconnect()
+        }
+    }
 
     override suspend fun call(fn: String, args: List<Any?>): Any? {
         fun str(i: Int) = Js.toStr(args.getOrNull(i))
@@ -139,6 +191,7 @@ class AndroidHost(
                 PromptRequest(Prompts.newId(), PromptRequest.Kind.ALERT, shortcutName, args.getOrNull(1)?.let { Js.toStr(it) } ?: shortcutName, message = str(0)),
             )
             "runShortcut" -> runShortcut(str(0), args.getOrNull(1))
+            "env.get" -> if (allowed(AccessStore.env(str(0)))) App.instance.env.get(str(0)) else null
             "location.current" -> currentLocation(context)
             else -> throw ScriptError("'$fn' desteklenmiyor")
         }
@@ -438,7 +491,7 @@ class AndroidHost(
         private const val MAX_DEPTH = 8
 
         val FUNCTIONS = setOf(
-            "chooseFromMenu", "askForInput", "confirm", "alert", "runShortcut", "location.current",
+            "chooseFromMenu", "askForInput", "confirm", "alert", "runShortcut", "location.current", "env.get",
             "notify", "toast", "vibrate", "speak", "openUrl", "openApp", "share", "flashlight",
             "intent.start", "intent.broadcast", "settings.open", "clipboard.get", "clipboard.set",
             "http.get", "http.post", "http.request",

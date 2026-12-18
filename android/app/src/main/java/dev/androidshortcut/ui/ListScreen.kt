@@ -123,6 +123,15 @@ fun ListScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
+        val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+        var overlayGranted by remember { mutableStateOf(android.provider.Settings.canDrawOverlays(context)) }
+        androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+            val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) overlayGranted = android.provider.Settings.canDrawOverlays(context)
+            }
+            lifecycleOwner.lifecycle.addObserver(obs)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+        }
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
                 state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -144,6 +153,11 @@ fun ListScreen(
                 ) {
                     val automations = state.shortcuts.filter { it.isAutomation }
                     val manual = state.shortcuts.filterNot { it.isAutomation }
+                    // Triggered shortcuts can open apps/links/dialogs only with this one-time grant;
+                    // without it Android forces a "tap to open" notification.
+                    if (!overlayGranted && automations.any { "overlay" in it.ir.permissions }) {
+                        item(span = { GridItemSpan(maxLineSpan) }) { BackgroundLaunchCard(granted = false) }
+                    }
                     if (manual.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("Kısayollar") }
                         items(manual, key = { it.id }) { sc ->

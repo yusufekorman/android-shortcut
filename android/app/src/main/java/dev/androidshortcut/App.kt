@@ -18,6 +18,10 @@ class App : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     lateinit var repository: ShortcutRepository
         private set
+    lateinit var env: dev.androidshortcut.data.EnvStore
+        private set
+    lateinit var access: dev.androidshortcut.data.AccessStore
+        private set
 
     /** Import payload received via deep link / file, consumed by the UI. */
     val pendingImport = MutableStateFlow<String?>(null)
@@ -32,6 +36,8 @@ class App : Application() {
         super.onCreate()
         instance = this
         repository = ShortcutRepository(this)
+        env = dev.androidshortcut.data.EnvStore(this)
+        access = dev.androidshortcut.data.AccessStore(this)
         createChannels()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) { startedActivities++ }

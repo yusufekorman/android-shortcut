@@ -35,5 +35,7 @@ object Templates {
         "quick-menu" to "Hızlı menü",
         "arrive-home" to "Eve varınca (konum)",
         "share-link" to "Sonra oku (paylaş)",
+        "ai-assistant" to "Yapay zekâ asistanı",
+        "cron-digest" to "Günlük özet (cron + yapay zekâ)",
     )
 }

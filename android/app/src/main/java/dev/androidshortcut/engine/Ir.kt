@@ -17,6 +17,10 @@ data class ShortcutIr(
     val functions: Map<String, FunctionDef>,
     val permissions: List<String>,
     val source: String?,
+    /** Environment variables read with env.get (approved per shortcut). */
+    val env: List<String> = emptyList(),
+    /** Built-in actions offered to an AI model (approved per shortcut). */
+    val aiTools: List<String> = emptyList(),
 )
 
 data class FunctionDef(val params: List<String>, val body: List<Stmt>)
@@ -33,6 +37,7 @@ data class Trigger(val type: String, val props: Map<String, Any?>) {
         "manual" -> "Elle"
         "time" -> "Her gün ${str("at")}" + (list("days")?.let { d -> " (" + d.joinToString(", ") { DAY_NAMES[it] ?: it } + ")" } ?: "")
         "interval" -> "Her ${num("minutes")?.toInt()} dakikada"
+        "cron" -> Cron.describe(str("expr") ?: "")
         "battery" -> listOfNotNull(num("below")?.let { "Pil < %${it.toInt()}" }, num("above")?.let { "Pil > %${it.toInt()}" }).joinToString(" / ")
         "charging" -> if (str("event") == "connected") "Şarja takılınca" else "Şarjdan çıkınca"
         "wifi" -> (str("ssid")?.let { "“$it” " } ?: "") + if (str("event") == "connected") "Wi-Fi bağlanınca" else "Wi-Fi kopunca"
@@ -132,6 +137,8 @@ object IrParser {
             functions = functions,
             permissions = o.optJSONArray("permissions")?.strings() ?: emptyList(),
             source = o.optStringOrNull("source"),
+            env = o.optJSONArray("env")?.strings() ?: emptyList(),
+            aiTools = o.optJSONArray("aiTools")?.strings() ?: emptyList(),
         )
     }
 

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ScreenLockPortrait
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.VolumeUp
@@ -66,6 +67,7 @@ object Visuals {
         "manual" -> Icons.Rounded.TouchApp
         "time" -> Icons.Rounded.Schedule
         "interval" -> Icons.Rounded.Timer
+        "cron" -> Icons.Rounded.EventRepeat
         "battery" -> Icons.Rounded.BatteryAlert
         "charging" -> Icons.Rounded.Usb
         "wifi" -> Icons.Rounded.Wifi

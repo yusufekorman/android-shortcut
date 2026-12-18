@@ -1,6 +1,6 @@
 {
   "name": "android-shortcut",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Write Android automations (triggers, conditions, actions) in TypeScript and compile them into shortcuts for the Android Shortcut app — like iOS Shortcuts, but code.",
   "keywords": [
     "android",

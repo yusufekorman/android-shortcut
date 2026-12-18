@@ -1,0 +1,332 @@
+{
+  "format": "android-shortcut",
+  "version": 1,
+  "name": "AI",
+  "triggers": [
+    {
+      "type": "cron",
+      "expr": "*/30 8-20 * * mon-fri"
+    }
+  ],
+  "actions": [
+    {
+      "k": "let",
+      "name": "hava",
+      "value": {
+        "k": "obj",
+        "props": [
+          [
+            "name",
+            {
+              "k": "lit",
+              "v": "hava_durumu"
+            }
+          ],
+          [
+            "description",
+            {
+              "k": "lit",
+              "v": "Bir şehrin hava durumunu verir"
+            }
+          ],
+          [
+            "parameters",
+            {
+              "k": "obj",
+              "props": [
+                [
+                  "sehir",
+                  {
+                    "k": "lit",
+                    "v": "string"
+                  }
+                ]
+              ]
+            }
+          ],
+          [
+            "run",
+            {
+              "k": "fn",
+              "params": [
+                "a"
+              ],
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "obj",
+                    "props": [
+                      [
+                        "sehir",
+                        {
+                          "k": "get",
+                          "obj": {
+                            "k": "var",
+                            "name": "a"
+                          },
+                          "prop": {
+                            "k": "lit",
+                            "v": "sehir"
+                          }
+                        }
+                      ],
+                      [
+                        "derece",
+                        {
+                          "k": "lit",
+                          "v": 21
+                        }
+                      ]
+                    ]
+                  },
+                  "line": 7
+                }
+              ]
+            }
+          ]
+        ]
+      },
+      "line": 3
+    },
+    {
+      "k": "block",
+      "body": [
+        {
+          "k": "let",
+          "name": "base",
+          "value": {
+            "k": "call",
+            "fn": "env.get",
+            "args": [
+              {
+                "k": "lit",
+                "v": "AI_URL"
+              }
+            ]
+          },
+          "line": 14
+        },
+        {
+          "k": "let",
+          "name": "cevap",
+          "value": {
+            "k": "call",
+            "fn": "ai.run",
+            "args": [
+              {
+                "k": "obj",
+                "props": [
+                  [
+                    "prompt",
+                    {
+                      "k": "lit",
+                      "v": "Pil ve hava?"
+                    }
+                  ],
+                  [
+                    "system",
+                    {
+                      "k": "lit",
+                      "v": "Kısa yaz"
+                    }
+                  ],
+                  [
+                    "model",
+                    {
+                      "k": "lit",
+                      "v": "test/model"
+                    }
+                  ],
+                  [
+                    "baseUrl",
+                    {
+                      "k": "var",
+                      "name": "base"
+                    }
+                  ],
+                  [
+                    "tools",
+                    {
+                      "k": "arr",
+                      "items": [
+                        {
+                          "k": "obj",
+                          "props": [
+                            [
+                              "builtin",
+                              {
+                                "k": "lit",
+                                "v": "device.batteryLevel"
+                              }
+                            ],
+                            [
+                              "description",
+                              {
+                                "k": "lit",
+                                "v": "Battery level in percent."
+                              }
+                            ],
+                            [
+                              "parameters",
+                              {
+                                "k": "lit",
+                                "v": "{\"type\":\"object\",\"properties\":{},\"required\":[]}"
+                              }
+                            ],
+                            [
+                              "order",
+                              {
+                                "k": "arr",
+                                "items": []
+                              }
+                            ]
+                          ]
+                        },
+                        {
+                          "k": "obj",
+                          "props": [
+                            [
+                              "builtin",
+                              {
+                                "k": "lit",
+                                "v": "notify"
+                              }
+                            ],
+                            [
+                              "description",
+                              {
+                                "k": "lit",
+                                "v": "Show a notification on the user's phone."
+                              }
+                            ],
+                            [
+                              "parameters",
+                              {
+                                "k": "lit",
+                                "v": "{\"type\":\"object\",\"properties\":{\"title\":{\"type\":\"string\",\"description\":\"Notification title\"},\"text\":{\"type\":\"string\",\"description\":\"Body text\"}},\"required\":[\"title\"]}"
+                              }
+                            ],
+                            [
+                              "order",
+                              {
+                                "k": "arr",
+                                "items": [
+                                  {
+                                    "k": "lit",
+                                    "v": "title"
+                                  },
+                                  {
+                                    "k": "lit",
+                                    "v": "text"
+                                  }
+                                ]
+                              }
+                            ]
+                          ]
+                        },
+                        {
+                          "k": "var",
+                          "name": "hava"
+                        }
+                      ]
+                    }
+                  ],
+                  [
+                    "maxSteps",
+                    {
+                      "k": "lit",
+                      "v": 4
+                    }
+                  ]
+                ]
+              }
+            ]
+          },
+          "line": 15
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "log",
+            "args": [
+              {
+                "k": "var",
+                "name": "cevap"
+              }
+            ]
+          },
+          "line": 23
+        },
+        {
+          "k": "let",
+          "name": "j",
+          "value": {
+            "k": "call",
+            "fn": "ai.ask",
+            "args": [
+              {
+                "k": "lit",
+                "v": "json?"
+              },
+              {
+                "k": "obj",
+                "props": [
+                  [
+                    "json",
+                    {
+                      "k": "lit",
+                      "v": true
+                    }
+                  ]
+                ]
+              }
+            ]
+          },
+          "line": 24
+        },
+        {
+          "k": "expr",
+          "expr": {
+            "k": "call",
+            "fn": "log",
+            "args": [
+              {
+                "k": "get",
+                "obj": {
+                  "k": "var",
+                  "name": "j"
+                },
+                "prop": {
+                  "k": "lit",
+                  "v": "puan"
+                }
+              }
+            ]
+          },
+          "line": 25
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "var",
+            "name": "cevap"
+          },
+          "line": 26
+        }
+      ]
+    }
+  ],
+  "permissions": [
+    "exactAlarm",
+    "notifications"
+  ],
+  "env": [
+    "AI_URL"
+  ],
+  "aiTools": [
+    "device.batteryLevel",
+    "notify"
+  ]
+}
